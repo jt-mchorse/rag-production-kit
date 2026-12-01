@@ -4007,3 +4007,20 @@ What is left needs a major version bump and was not done here. Next.js 15
 depends on one exact, affected version of postcss, so only Next.js 16 clears
 that pair; the test-tool findings need vitest 4. Both are written up in #441
 for a decision. PR #442.
+
+## 2026-12-01 — Writing a result to /dev/null or a named pipe works again (#439)
+
+The helper that writes result files does it safely: it writes a temporary file
+next to the destination and then renames it into place. That is right for an
+ordinary file and wrong for anything else. Pointing `--out` at `/dev/null`
+failed, because the temporary file had to be created inside `/dev`, and the
+benchmark script exited 2. Pointing it at a named pipe was worse: the rename
+replaced the pipe with an ordinary file, so the program reading the pipe never
+received anything. The helper now checks what the destination is, after
+following links. If it already exists and is a device, a pipe or a socket, the
+text is written directly into it, the way a plain file write would. The
+pre-flight check used by the eval script follows the same rule: for such a
+destination it asks only whether the destination itself is writable, and it
+does not open it, because opening a pipe nobody is reading would wait forever.
+Ordinary files, read-only files, directories and missing files behave as
+before. PR #443.
