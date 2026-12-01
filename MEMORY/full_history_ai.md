@@ -4610,3 +4610,23 @@ context_for_next_session:
   - "DEMO_HAS_NO_LINT_SCRIPT_NOW_ci_gates_for_the_demo_are_typecheck_and_vitest_next_build_is_run_by_hand"
 followups: ["#441"]
 ---
+
+---
+session: 2026-12-01T08:27Z
+issue: 439
+branch: session/2026-11-30-0825-issue-439
+focus: ATOMIC_WRITE_TEXT_NOW_WRITES_STRAIGHT_THROUGH_AN_EXISTING_DEVICE_FIFO_OR_SOCKET_AND_CHECK_WRITABLE_ANSWERS_FROM_THE_NODE_NOT_ITS_PARENT
+phase: shipped
+delta:
+  files_changed: 2
+  tests_added: 17
+  suite: "4150 passed 7 skipped 26 deselected (after commit, py3.12); exit 0 on py3.11; ruff check + format clean"
+decisions_made: []
+measured: "origin/main f67a1b7 (macOS non-root, py3.12): atomic_write_text('/dev/null','x') -> PermissionError(1) on /dev/.null.<hex>.tmp; check_writable('/dev/null') -> PermissionError(13); FIFO with a reader -> reader got nothing, path became a 5-byte regular file; bench_streaming --n 3 --out /dev/null -> rc 2. After: both return, reader got b'data\\n' and the path is still a FIFO, rc 0. Revert (io_utils == main, pycache cleared): 9 of 17 red, 8 green = 5 controls + 3 FIFO arms main already got right (pre-flight on a FIFO in a writable dir, read-only FIFO refused by pre-flight and by writer). Resumed from the interrupted 2026-11-30 draft: its io_utils change was kept as written, the test file is new. PR #443."
+context_for_next_session:
+  - "_is_non_regular_target_RUNS_AFTER_THE_SYMLINK_RESOLVE_exists_and_not_S_ISREG_and_not_S_ISDIR_then_plain_open_w_utf8_no_temp_rename_fsync_chmod_mkdir"
+  - "CHECK_WRITABLE_FOR_SUCH_A_NODE_IS_os_access_W_OK_ONLY_it_must_not_open_a_FIFO_and_does_not_ask_the_parent_a_socket_passes_the_check_and_fails_at_the_open"
+  - "FIFO_TESTS_USE_A_NONBLOCKING_POLLING_READER_AND_A_DAEMON_THREAD_JOIN_TIMEOUT_so_a_regression_fails_instead_of_hanging"
+  - "tests_test_capture_demo_stream_url_BINDS_FIXED_PORT_8765_it_failed_once_in_a_full_run_and_passed_alone_and_in_three_later_full_runs"
+followups: []
+---
