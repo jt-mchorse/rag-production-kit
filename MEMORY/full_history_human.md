@@ -3988,3 +3988,22 @@ the write failed partway, after the first two files had already been
 overwritten. The check now refuses a directory, and it confirms the folder the
 file really lives in (after following links) can be written to. Ordinary files
 behave as before. PR #438.
+
+## 2026-12-01 — The Next.js demo's lockfile no longer pins packages with a critical advisory (#440)
+
+The demo's lockfile had not been refreshed since October, and the versions it
+pinned had picked up published security advisories, including a critical one
+against Next.js itself. The lockfile was regenerated with `npm audit fix`
+without `--force`, so every package stays inside the range `package.json`
+already allowed: Next.js went from 15.5.18 to 15.5.29, and sharp, nanoid and
+source-map-js moved to fixed releases. Measured on 2026-12-01, the production
+audit went from 5 findings (4 high, 1 critical) to 2 (1 moderate, 1 high), and
+the full audit from 11 to 8. The demo was type-checked, tested (112 tests) and
+built on the new lockfile, then started and compared with a build of main: the
+page and the streaming route answered the same way. The `lint` script was
+deleted because it had no ESLint setup behind it and checked nothing.
+
+What is left needs a major version bump and was not done here. Next.js 15
+depends on one exact, affected version of postcss, so only Next.js 16 clears
+that pair; the test-tool findings need vitest 4. Both are written up in #441
+for a decision. PR #442.

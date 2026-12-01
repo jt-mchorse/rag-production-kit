@@ -4591,3 +4591,22 @@ context_for_next_session:
   - "PARENT_CHECK_IS_ON_THE_NEAREST_EXISTING_ANCESTOR_OF_THE_RESOLVED_TARGET_W_OK_or_X_OK_and_applies_to_EXISTING_targets_too_because_the_temp_file_goes_beside_the_resolved_file"
 followups: []
 ---
+
+---
+session: 2026-12-01T08:26Z
+issue: 440
+branch: session/2026-11-30-0825-issue-440
+focus: DEMO_NEXTJS_LOCKFILE_REFRESHED_WITH_NPM_AUDIT_FIX_NO_FORCE_NEXT_15_5_18_TO_15_5_29_AND_THE_DEAD_NEXT_LINT_SCRIPT_DELETED_MAJOR_BUMPS_LEFT_TO_441
+phase: shipped
+delta:
+  files_changed: 2
+  tests_added: 0
+  suite: "4133 passed 7 skipped (after commit, py3.12); demo vitest 112 passed in 4 files; ruff check + format clean"
+decisions_made: []
+measured: "2026-12-01, Node 25.5.0 npm 11.8.0, clean npm ci. origin/main f67a1b7: npm audit --omit=dev 5 (4 high, 1 critical), npm audit 11 (3 moderate, 5 high, 3 critical). After npm audit fix without --force: 2 (1 moderate, 1 high) and 8 (4 moderate, 2 high, 2 critical); package.json ranges unchanged. Moved: next 15.5.18 to 15.5.29, sharp 0.34.5 to 0.35.6, nanoid 3.3.12 to 3.3.20, source-map-js 1.2.1 to 1.3.0, vite nested postcss 8.5.14 to 8.5.34. All 17 advisories against next itself cleared. Remaining production pair: postcss 8.4.31 (high) pinned exactly by next 15 including 15.5.29, fix is next 16.4.6. Remaining dev-only: tinypool, vitest (critical), @vitest/mocker, vite, vite-node, esbuild (moderate), fix is vitest 4.1.12. Gates on the new lock: typecheck, vitest, next build all exit 0. Built demo on port 4317 vs a main build on 4318: page 200 and 7680 bytes on both, differing only in asset hashes and build id; /api/stream 200 with 286 events on both, identical after removing timing fields; no q gives 400 on both. No revert probe (no tests added, no source change). PR #442."
+context_for_next_session:
+  - "NEXT_15_PINS_POSTCSS_8_4_31_EXACTLY_so_no_15_x_release_clears_the_postcss_advisories_only_next_16_does"
+  - "NPM_AUDIT_FIGURES_CHANGE_DAILY_remeasure_before_quoting_the_numbers_in_441"
+  - "DEMO_HAS_NO_LINT_SCRIPT_NOW_ci_gates_for_the_demo_are_typecheck_and_vitest_next_build_is_run_by_hand"
+followups: ["#441"]
+---
