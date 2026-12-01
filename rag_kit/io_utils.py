@@ -158,6 +158,25 @@ def _refuse_unwritable_target(target: Path) -> None:
         raise PermissionError(errno.EACCES, os.strerror(errno.EACCES), str(target))
 
 
+def _is_non_regular_target(target: Path) -> bool:
+    """True if *target* exists and is neither a regular file nor a directory (#439).
+
+    A character device (`/dev/null`), a FIFO, a socket. Temp-file-plus-rename
+    is wrong for all of them: the temp file goes beside the node (`/dev` is
+    not writable, so `--out /dev/null` failed naming a temp file nobody asked
+    for), and where the directory is writable the rename swaps the node for a
+    regular file, so a FIFO's reader waits forever. `Path.write_text` opens
+    the node and writes through it. Called after the symlink resolve, so a
+    link to such a node counts. A missing target is the create case; a link
+    loop raises its own `ELOOP` here.
+    """
+    try:
+        mode = os.stat(target).st_mode
+    except FileNotFoundError:
+        return False
+    return not stat.S_ISREG(mode) and not stat.S_ISDIR(mode)
+
+
 def check_writable(path: str | Path) -> None:
     """Raise an `OSError` for a *path* `atomic_write_text` would fail to write.
 
@@ -178,8 +197,18 @@ def check_writable(path: str | Path) -> None:
     case: the writer makes the directories, so only the first one that exists
     is asked about. A link loop raises its own `ELOOP` from the first check.
     Like the writer's own check, this is a check, not a lock.
+
+    An existing target that is neither a regular file nor a directory -- a
+    device, a FIFO, a socket -- is written straight through by the writer, with
+    no temp file (#439). So the answer for it comes from the node's own write
+    permission (`PermissionError`) and its parent is not asked about:
+    `/dev/null` is writable though `/dev` is not.
     """
     target = _resolve_symlinked_target(Path(path))
+    if _is_non_regular_target(target):
+        if not os.access(target, os.W_OK):
+            raise PermissionError(errno.EACCES, os.strerror(errno.EACCES), str(target))
+        return
     _refuse_unwritable_target(target)
     with contextlib.suppress(FileNotFoundError):
         if stat.S_ISDIR(os.stat(target).st_mode):
@@ -209,7 +238,19 @@ def atomic_write_text(path: str | Path, text: str) -> None:
     #
     # A read-only existing target is refused, as `Path.write_text` refuses it,
     # instead of being renamed over (#432). See `_refuse_unwritable_target`.
+    #
+    # Target kinds, after the symlink resolve: a missing path or a regular
+    # file takes the temp+rename path; a directory is refused by the rename;
+    # an existing device, FIFO or socket is written straight through, as
+    # `Path.write_text` writes it, with no temp file, rename, fsync or chmod
+    # (#439). Atomicity has no meaning for those, and a rename would replace
+    # the node with a regular file. An `OSError` from the open or the write
+    # propagates like every other one from this function.
     target = _resolve_symlinked_target(Path(path))
+    if _is_non_regular_target(target):
+        with open(target, "w", encoding="utf-8") as out:
+            out.write(text)
+        return
     _refuse_unwritable_target(target)
     target.parent.mkdir(parents=True, exist_ok=True)
     tmp_path: Path | None = None
