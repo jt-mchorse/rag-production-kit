@@ -4024,3 +4024,29 @@ destination it asks only whether the destination itself is writable, and it
 does not open it, because opening a pipe nobody is reading would wait forever.
 Ordinary files, read-only files, directories and missing files behave as
 before. PR #443.
+
+## 2026-12-03 — Writing a result to /dev/stdout works when output is redirected to a file (#444)
+
+Two destinations were still wrong after #443. The first: `--out /dev/stdout`
+failed when the command's output was redirected to a file. `/dev/stdout` is a
+name for something the program already has open. The helper followed the name
+to what was behind it before deciding how to write, and by then it looked like
+an ordinary file, so the helper tried its temporary-file-and-rename routine in
+a place where no file can be created. On macOS the benchmark script exited 2
+with an error naming a temporary file inside `/dev/fd`. The helper now
+recognises such names (`/dev/stdout`, `/dev/stderr`, `/dev/fd/N`, the `/proc`
+equivalents on Linux, and links to any of them) before following them, and
+writes straight into them, as a plain file write does.
+
+The second: the pre-flight check that the eval script runs before writing its
+three result files accepted a Unix socket, which cannot be written as a file.
+The script then replaced the first two result files and failed on the third.
+The check now refuses a socket up front, without opening it, so nothing is
+replaced.
+
+Twenty tests were added. Linux and macOS behave differently for these names,
+and only macOS was available while writing them, so the tests compare the
+helper with a plain file write instead of expecting one system's result; they
+passed on the Linux CI run with none skipped. Not fixed: `/dev/tty` in a
+process with no terminal still passes the check and fails at the write, since
+telling in advance would mean opening the device. PR #445.

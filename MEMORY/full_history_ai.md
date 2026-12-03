@@ -4630,3 +4630,23 @@ context_for_next_session:
   - "tests_test_capture_demo_stream_url_BINDS_FIXED_PORT_8765_it_failed_once_in_a_full_run_and_passed_alone_and_in_three_later_full_runs"
 followups: []
 ---
+
+---
+session: 2026-12-03T08:28Z
+issue: 444
+branch: session/2026-12-02-0824-issue-444
+focus: DESCRIPTOR_ALIAS_SUCH_AS_DEV_STDOUT_IS_DECIDED_ON_THE_PATH_AS_GIVEN_AND_OPENED_AS_GIVEN_AND_CHECK_WRITABLE_REFUSES_A_SOCKET_FROM_STAT
+phase: shipped
+delta:
+  files_changed: 2
+  tests_added: 20
+  suite: "4170 passed 7 skipped 26 deselected (after commit, py3.12 and py3.11 on macOS; the same line in the PR's ubuntu py3.12 CI log); ruff check + format clean"
+decisions_made: []
+measured: "origin/main 33500cd (macOS non-root, py3.12): bench_streaming --n 3 --out /dev/stdout > file -> rc 2 naming /dev/fd/.1.<hex>.tmp; --out /dev/stderr 2> file -> rc 2 naming /dev/fd/.2.<hex>.tmp; piped -> rc 0; check_writable('/dev/fd/7') with fd 7 write-open on a regular file -> PermissionError(13); check_writable(bound socket) returned while atomic_write_text raised OSError(102); run_eval with the last suite file a socket -> rc 2 with faithfulness.json and recall_at_5.json replaced. After: rc 0 for both redirects, fd 7 check returns, socket check raises OSError(102), run_eval rc 2 with both earlier files untouched. Revert (io_utils == main, pycache cleared, macOS): 11 of 20 red, 9 green = 2 controls + piped case + mode-000 socket + 5 of 6 /dev/fd/N agreement kinds main already agreed on. Linux was not available locally; the ubuntu CI run on PR 445 passed with no skip from the new file. A mode-000 socket opens with EOPNOTSUPP(102) on macOS, not EACCES. Resumed from the interrupted 2026-12-02 draft: its io_utils change was kept, one comment claiming unmeasured Linux append behaviour was reworded, the test file is new. PR #445."
+context_for_next_session:
+  - "_is_descriptor_alias_RUNS_ON_THE_PATH_AS_GIVEN_BEFORE_THE_SYMLINK_RESOLVE_it_walks_the_link_chain_with_readlink_and_opens_nothing"
+  - "ON_LINUX_MAIN_REPLACED_THE_REDIRECT_TARGET_BY_RENAME_so_a_content_assertion_passes_there_and_only_the_SAME_INODE_assertion_distinguishes"
+  - "DESCRIPTOR_TESTS_ASSERT_PARITY_WITH_Path_write_text_NOT_ONE_PLATFORMS_ANSWER_linux_reopens_the_file_macos_duplicates_the_descriptor"
+  - "DEV_TTY_WITH_NO_CONTROLLING_TERMINAL_STILL_PASSES_check_writable_AND_FAILS_THE_OPEN_WITH_ENXIO_documented_not_fixed"
+followups: []
+---
