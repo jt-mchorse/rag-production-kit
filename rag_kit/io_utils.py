@@ -19,8 +19,10 @@ from __future__ import annotations
 import contextlib
 import errno
 import os
+import re
 import secrets
 import stat
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -177,6 +179,72 @@ def _is_non_regular_target(target: Path) -> bool:
     return not stat.S_ISREG(mode) and not stat.S_ISDIR(mode)
 
 
+# A path that names an open descriptor of this process rather than a directory
+# entry. `/dev/stdout` is a link to one of the others on both Linux
+# (`/proc/self/fd/1`) and macOS (`fd/1`, i.e. `/dev/fd/1`).
+_DESCRIPTOR_ALIAS = re.compile(
+    r"/dev/fd/\d+"
+    r"|/dev/std(?:in|out|err)"
+    r"|/proc/(?:self|thread-self|\d+)(?:/task/\d+)?/fd/\d+"
+)
+
+# Longest symlink chain followed while looking for a descriptor alias. The
+# kernel gives up at 40 on Linux and 32 on macOS, so a longer chain is a loop.
+_MAX_LINK_HOPS = 40
+
+# Linux opens `/proc/self/fd/N` as a NEW open of whatever the descriptor refers
+# to, so a socket behind it is refused like a socket path. macOS and the BSDs
+# duplicate descriptor N instead, and a write to a socket descriptor succeeds.
+_DESCRIPTOR_PATH_REOPENS = sys.platform.startswith("linux")
+
+
+def _is_descriptor_alias(path: Path) -> bool:
+    """True if *path*, or any link on the way to what it names, is a descriptor alias (#444).
+
+    `/dev/fd/N`, `/proc/self/fd/N`, `/proc/<pid>/fd/N`, `/dev/stdin`,
+    `/dev/stdout`, `/dev/stderr`, or a symlink chain that reaches one. Asked of
+    the path AS GIVEN, because resolving it erases the answer. With stdout
+    redirected to a file, Linux resolves `/dev/stdout` to that file's real path
+    and macOS reports `/dev/fd/1` as a regular file, so the writer took the
+    temp-plus-rename path: on macOS the temp file went into `/dev/fd` and
+    `--out /dev/stdout > file` failed naming `/dev/fd/.1.<hex>.tmp`. With stdout
+    a pipe, Linux resolves it to a `pipe:[N]` name that does not exist as a
+    path at all. `Path.write_text` opens the name it was given in every one of
+    those cases, and so does the writer once this is True.
+
+    Each hop is compared with its directory resolved, so `/dev/fd/1` matches on
+    Linux, where `/dev/fd` is itself a link to `/proc/self/fd`, and so does a
+    path reaching `/dev/fd` through a linked directory. Nothing is opened. A
+    name that is not a link ends the walk; so does a chain longer than the
+    kernel would follow, which is left to raise its own `ELOOP` later.
+    """
+    current = os.path.abspath(path)
+    for _ in range(_MAX_LINK_HOPS):
+        head, tail = os.path.split(current)
+        resolved_head = os.path.realpath(head)
+        if _DESCRIPTOR_ALIAS.fullmatch(current) or _DESCRIPTOR_ALIAS.fullmatch(
+            os.path.join(resolved_head, tail)
+        ):
+            return True
+        try:
+            link = os.readlink(current)
+        except OSError:
+            return False
+        current = os.path.normpath(os.path.join(resolved_head, link))
+    return False
+
+
+def _socket_open_error(target: Path) -> OSError:
+    """The error `open(target, "w")` raises when *target* is a socket (#444).
+
+    A socket cannot be opened as a file. Linux says `ENXIO`; macOS and the
+    BSDs say `EOPNOTSUPP`. `check_writable` raises this from the `stat` result,
+    so it reports the writer's error without opening anything.
+    """
+    code = errno.ENXIO if sys.platform.startswith("linux") else errno.EOPNOTSUPP
+    return OSError(code, os.strerror(code), str(target))
+
+
 def check_writable(path: str | Path) -> None:
     """Raise an `OSError` for a *path* `atomic_write_text` would fail to write.
 
@@ -202,10 +270,38 @@ def check_writable(path: str | Path) -> None:
     device, a FIFO, a socket -- is written straight through by the writer, with
     no temp file (#439). So the answer for it comes from the node's own write
     permission (`PermissionError`) and its parent is not asked about:
-    `/dev/null` is writable though `/dev` is not.
+    `/dev/null` is writable though `/dev` is not. A socket is refused whatever
+    its mode, with the error the writer's `open` raises for a writable one
+    (`ENXIO` on Linux, `EOPNOTSUPP` on macOS): it passed this check and then
+    failed the write, after the files before it had been replaced (#444). The
+    answer comes from `stat`; the socket is not opened or connected to.
+
+    A descriptor alias (`/dev/stdout`, `/dev/fd/N`, `/proc/self/fd/N`, or a
+    link to one; see `_is_descriptor_alias`) is checked as given, not
+    resolved, because the writer opens it as given (#444). A descriptor that is
+    not open raises the `stat` error; one that is not writable, or is a
+    directory, is refused. Its parent is not asked about.
+
+    One case this check passes and the write then fails: a terminal device
+    such as `/dev/tty` in a process with no controlling terminal. It is a
+    writable character device to `stat` and `access`, and only the open reports
+    `ENXIO`. Predicting that means opening the device, which this check does
+    not do for any target.
     """
-    target = _resolve_symlinked_target(Path(path))
+    given = Path(path)
+    if _is_descriptor_alias(given):
+        mode = os.stat(given).st_mode
+        if not os.access(given, os.W_OK):
+            raise PermissionError(errno.EACCES, os.strerror(errno.EACCES), str(given))
+        if stat.S_ISDIR(mode):
+            raise IsADirectoryError(errno.EISDIR, os.strerror(errno.EISDIR), str(given))
+        if stat.S_ISSOCK(mode) and _DESCRIPTOR_PATH_REOPENS:
+            raise _socket_open_error(given)
+        return
+    target = _resolve_symlinked_target(given)
     if _is_non_regular_target(target):
+        if stat.S_ISSOCK(os.stat(target).st_mode):
+            raise _socket_open_error(target)
         if not os.access(target, os.W_OK):
             raise PermissionError(errno.EACCES, os.strerror(errno.EACCES), str(target))
         return
@@ -246,7 +342,24 @@ def atomic_write_text(path: str | Path, text: str) -> None:
     # (#439). Atomicity has no meaning for those, and a rename would replace
     # the node with a regular file. An `OSError` from the open or the write
     # propagates like every other one from this function.
-    target = _resolve_symlinked_target(Path(path))
+    #
+    # A descriptor alias (`/dev/stdout`, `/dev/fd/N`, `/proc/self/fd/N`, or a
+    # link to one) is decided first, on the path as given, and opened as given
+    # (#444). After the resolve it can look like a regular file (stdout
+    # redirected to one) or like a path that does not exist (a Linux pipe), and
+    # temp+rename is wrong for both. What the open does to a redirected file is
+    # the platform's answer, the same one `Path.write_text` gets. macOS
+    # duplicates the descriptor, so the text lands at the descriptor's own
+    # offset (measured: after a line already in a file opened for append).
+    # Linux documents `/proc/self/fd/N` as a fresh open of the same file, so
+    # mode "w" applies to it; the tests pin only that this function and
+    # `Path.write_text` leave the same bytes.
+    given = Path(path)
+    if _is_descriptor_alias(given):
+        with open(given, "w", encoding="utf-8") as out:
+            out.write(text)
+        return
+    target = _resolve_symlinked_target(given)
     if _is_non_regular_target(target):
         with open(target, "w", encoding="utf-8") as out:
             out.write(text)
