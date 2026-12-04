@@ -41,7 +41,7 @@ from typing import Any, Protocol
 from .text import FORMAT_CHARACTERS as _FORMAT_CHARACTERS
 from .text import SENTENCE_CLOSERS as _SENTENCE_CLOSERS
 from .text import SENTENCE_TERMINATORS as _SENTENCE_TERMINATORS
-from .text import is_blank
+from .text import is_blank, word_tokens
 
 
 @dataclass(frozen=True)
@@ -323,8 +323,11 @@ def _split_then(query: str) -> list[str] | None:
         # independent question — including when it's followed by punctuation
         # rather than a space (see _THEN_PREFIX / #92).
         s = _THEN_PREFIX.sub("", s)
-        # `is_blank`, as `AnthropicRewriter` filters (#424, #427).
-        if not is_blank(s):
+        # A step is kept when it has something to search for: a `word_tokens`
+        # token, the property `is_blank` stands for (#424, #427). The character
+        # test alone kept a punctuation-only step, so "Install the CLI. Then?"
+        # became ('Install the CLI.', '?') and the `?` was searched (#447).
+        if word_tokens(s):
             cleaned.append(s)
     if len(cleaned) >= 2:
         return cleaned
@@ -613,6 +616,13 @@ class AnthropicRewriter:
                 cleaned.append(text)
         if not cleaned:
             raise ValueError("AnthropicRewriter sub_queries were all blank after normalization")
+        # A punctuation-only entry beside a real one is dropped, as the
+        # Then-split drops it (#447): `["Install the CLI", "?"]` searched the
+        # `?` too. When no entry has a `word_tokens` token the list is kept as
+        # it is, so a query that is itself only punctuation is not refused here.
+        searchable = [text for text in cleaned if word_tokens(text)]
+        if searchable:
+            cleaned = searchable
         cleaned = cleaned[: self._MAX_SUB_QUERIES]
         reasoning = payload.get("reasoning") or ""
         if not isinstance(reasoning, str):
