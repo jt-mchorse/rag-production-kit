@@ -4650,3 +4650,24 @@ context_for_next_session:
   - "DEV_TTY_WITH_NO_CONTROLLING_TERMINAL_STILL_PASSES_check_writable_AND_FAILS_THE_OPEN_WITH_ENXIO_documented_not_fixed"
 followups: []
 ---
+
+---
+session: 2026-12-07T08:24Z
+issue: 447
+branch: session/2026-12-04-0824-issue-447
+focus: THEN_SPLIT_AND_ANTHROPIC_REWRITER_KEEP_A_STEP_ONLY_WHEN_IT_HAS_A_WORD_TOKENS_TOKEN_SO_A_PUNCTUATION_ONLY_STEP_IS_NO_LONGER_SEARCHED
+phase: shipped
+delta:
+  files_changed: 2
+  tests_added: 68
+  suite: "4238 passed 7 skipped 26 deselected (after commit, py3.12 and py3.11 on macOS); ruff check + format clean"
+decisions_made: []
+measured: "origin/main 8958cb4 (macOS, py3.12): 'Install the CLI. Then?' -> ('Install the CLI.', '?'); 'Install the CLI. Then.' -> ('Install the CLI.', '.'); 'A. Then B. Then ?' -> ('A.', 'B.', '?'); AnthropicRewriter with the model returning ['Install the CLI', '?'] -> ('Install the CLI', '?'). After: the first two are no_decomposition with the query whole, the third is ('A.', 'B.'), the model list is ('Install the CLI',). Controls unchanged: 'Then   ' still no_decomposition, 'Then what?' still splits. Revert (rewriter.py == main, pycache cleared): 46 of 68 red, 22 green controls. bench_rewriter --k 3 before and after: baseline 0.625, rewriter 0.812, 3 improvements, 0 regressions, outputs differ only in elapsed ms. Resumed from the interrupted 2026-12-04 commit db49c48, kept as written after re-running the probe and the gates. PR 448."
+context_for_next_session:
+  - "_split_then_FILTERS_ON_word_tokens_NOT_is_blank_and_returns_None_when_fewer_than_two_steps_have_a_token"
+  - "AnthropicRewriter_DROPS_A_TOKENLESS_ENTRY_ONLY_WHEN_ANOTHER_ENTRY_HAS_A_TOKEN_an_all_punctuation_list_is_kept_not_refused"
+  - "is_blank_AND_RewriteResult_STILL_ACCEPT_A_LONE_QUESTION_MARK_changing_what_the_retriever_refuses_was_out_of_scope"
+  - "COMPARE_SPLIT_NOT_CHANGED_Compare_A_and_question_mark_still_gives_What_is_A_and_What_is_question_mark_the_template_supplies_the_tokens_no_issue_filed"
+  - "REPO_ADDOPTS_ALREADY_HAS_q_so_passing_q_again_hides_the_pytest_summary_line"
+followups: []
+---
