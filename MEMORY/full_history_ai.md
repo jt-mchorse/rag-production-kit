@@ -4309,6 +4309,29 @@ context_for_next_session:
 followups: []
 ---
 
+
+---
+session: 2026-10-27T05:22Z
+issue: 405
+branch: session/2026-10-27-issue-405
+contributor: jsdhwfmax
+focus: recognize_question_contractions_without_rewriting_sub_queries
+phase: external_draft_prepared
+delta:
+  code_and_test_files_changed: 3
+  tests_added: 25
+  related_suite: "247 passed across all 10 rewriter/retriever/benchmark test modules on Windows, Python3.12"
+  verification: "Initial pristine-source regression:15failed6passed. Review caught possessive Will/Can false-splits:4failed6passed; restrict positive contraction suffixes to WH roots. Complete production revert:15failed10passed. Whole-tree Ruff check/format and wheel build passed."
+  benchmarks: "Existing bench_rewriter18chunks/8questions rerun at k1..6; all query-level outputs/rankings/recalls unchanged. Published README numbers retained."
+context_for_next_session:
+  - "Only the classifier's first word is normalized; original sub-query text/case/apostrophe are preserved. Negative can't/won't map to can/will."
+  - "Windows canonical full collection fails on an unchanged non-UTF8-filename fixture. Supplemental continuation exposed19runtime failures also reproduced with original production source. An initial README checkout-guard error was contributor concurrent-edit interference, not an upstream baseline defect."
+  - "Do not claim whole-suite Windows/Linux, Postgres integration, eval extra or Next.js success; draft awaits hosted required checks. No skips/fixtures/configuration were weakened."
+  - "External contributor retained jsdhwfmax identity. User-authorized communication is PR submission/body/code only; owner-Cowork issue plan/close comments were recorded privately/in PR description instead. No automatic merge requested."
+decisions_made: []
+followups: []
+---
+
 ---
 session: 2026-10-27T07:17Z
 issue: 404
@@ -4500,6 +4523,27 @@ followups: []
 ---
 
 ---
+session: 2026-10-30T05:10Z
+duration_min: 5
+issue: 405
+branch: session/2026-10-27-issue-405
+focus: integrate_upstream_for_existing_contraction_fix_pr407
+phase: draft_updated
+
+delta:
+  files_changed: 2
+  tests_added: 0
+  validation: "610 related rewriter/retriever/blank/type-boundary cases passed; whole-tree Ruff check and format check passed; fixed benchmark k=1..6 outputs/rankings/metrics unchanged from Oct27."
+context_for_next_session:
+  - "Merged upstream 8ef52f0 normally into existing PR407; only conflicts were the two append-only session histories. Both sides' existing entries are preserved without edits."
+  - "Original contraction source additions, README wording and 25-case regression file remain intact; upstream blank/non-string guards and all other upstream changes are preserved."
+  - "Historical Windows collection/19 runtime baseline evidence is reused, not a new full-suite run or hosted pass. Keep draft pending current-head Linux, Postgres, Next.js and eval checks."
+  - "No public issue/comment, automatic merge, legal signature, dependency workaround or forced push. Codex assisted; external contributor remains jsdhwfmax."
+decisions_made: []
+followups: []
+---
+
+---
 session: 2026-10-30T07:20Z
 issue: 427
 branch: session/2026-10-29-0807-issue-427
@@ -4593,6 +4637,27 @@ followups: []
 ---
 
 ---
+session: 2026-10-31T05:09Z
+duration_min: 5
+issue: 405
+branch: session/2026-10-27-issue-405
+focus: integrate_upstream_for_existing_contraction_fix_pr407
+phase: draft_updated
+
+delta:
+  files_changed: 2
+  tests_added: 0
+  validation: "1284 related rewriter/retriever/blank/type-boundary cases passed; whole-tree Ruff check and format check passed; fixed benchmark k=1..6 outputs/rankings/metrics unchanged from Oct27."
+context_for_next_session:
+  - "Merged upstream f67a1b7 normally into existing PR407; only conflicts were the two append-only session histories. Both sides' existing entries are preserved without edits."
+  - "Original contraction source additions, README wording and 25-case regression file remain intact; upstream blank/non-string guards and all other upstream changes are preserved."
+  - "Historical Windows collection/19 runtime baseline evidence is reused, not a new full-suite run or hosted pass. Keep draft pending current-head Linux, Postgres, Next.js and eval checks."
+  - "No public issue/comment, automatic merge, legal signature, dependency workaround or forced push. Codex assisted; external contributor remains jsdhwfmax."
+decisions_made: []
+followups: []
+---
+
+---
 session: 2026-12-01T08:26Z
 issue: 440
 branch: session/2026-11-30-0825-issue-440
@@ -4669,5 +4734,23 @@ context_for_next_session:
   - "is_blank_AND_RewriteResult_STILL_ACCEPT_A_LONE_QUESTION_MARK_changing_what_the_retriever_refuses_was_out_of_scope"
   - "COMPARE_SPLIT_NOT_CHANGED_Compare_A_and_question_mark_still_gives_What_is_A_and_What_is_question_mark_the_template_supplies_the_tokens_no_issue_filed"
   - "REPO_ADDOPTS_ALREADY_HAS_q_so_passing_q_again_hides_the_pytest_summary_line"
+followups: []
+---
+
+---
+session: 2026-12-07T09:04Z
+issue: 405
+branch: session/2026-10-27-issue-405
+focus: integrate_upstream_into_existing_contraction_fix_pr407
+phase: draft_integration
+delta:
+  files_changed: 2
+  tests_added: 0
+  validation: "1,352 related tests on Windows/Python 3.12 passed; whole-tree Ruff and format checks passed. Fixed benchmark k=1..6 decomposition, rankings and metrics match the recorded workload."
+context_for_next_session:
+  - "Integrated upstream 8614fc8 (including the punctuation-only step filter). The two append-only session histories were the only merge conflicts; both sides' entries were preserved."
+  - "The prior contraction implementation, README additions and 25 regression cases are byte-for-byte unchanged in the diff relative to the new base."
+  - "The previous head's two workflow runs report failure with zero jobs. No executed CI test failed. Keep the PR draft pending exact-head hosted requirements and maintainer review."
+decisions_made: []
 followups: []
 ---
