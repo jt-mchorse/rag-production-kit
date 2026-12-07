@@ -4077,3 +4077,35 @@ resumed from a commit an interrupted session had left unpushed on 2026-12-04;
 it was kept as written after the check against the old code and the full
 suite were run again. Not changed: `Compare A and ?` still produces
 `What is ?` as one of its two sub-queries. PR #448.
+
+## 2026-12-07 — Writing a result to /dev/stdout comes after what the program already printed (#446)
+
+The benchmark script prints a table and then writes its JSON result to the
+file named by `--out`. With `--out /dev/stdout` and the output sent to a file
+or a pipe, the JSON arrived first and the table after it. The table was still
+waiting in Python's output buffer when the write helper opened `/dev/stdout`
+as a separate file and wrote through that; the table was only sent when the
+program exited. Measured before the change: the JSON started on line 1 and the
+table heading was on line 23.
+
+The helper now recognises a name that stands for something this same program
+already has open (`/dev/stdout`, `/dev/stderr`, `/dev/fd/N` and the `/proc`
+equivalents on Linux, or a link to one). For those it first sends out anything
+Python is still holding for standard output and standard error, and then
+writes to a copy of the already-open handle instead of opening the name again.
+The text therefore lands where the program's output already is: after the
+table, and after the earlier lines of a file opened with `>>`. Measured after
+the change: table heading on line 1, JSON from line 9, for a file, an appended
+file and a pipe. The pre-flight check asks the same question the writer asks,
+so it refuses exactly the handles the writer cannot write to (closed,
+read-only, a directory, the reading end of a pipe).
+
+Seventeen tests were added, twelve of them in a new file that checks the order
+of the output. With the helper put back to its old version, fifteen of the
+thirty-seven tests in the two descriptor test files fail. Only macOS was
+available while writing this; the Linux behaviour described in the issue (the
+file being cut short when the name is opened again) is covered by the tests
+running on the Linux CI jobs, not by a local measurement. A program that reads
+a file through a handle and then writes through the same handle gets the new
+text at the handle's current position, not a replaced file; nothing in this
+repository does that. PR #449.

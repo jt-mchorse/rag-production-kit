@@ -4671,3 +4671,23 @@ context_for_next_session:
   - "REPO_ADDOPTS_ALREADY_HAS_q_so_passing_q_again_hides_the_pytest_summary_line"
 followups: []
 ---
+
+---
+session: 2026-12-07T08:26Z
+issue: 446
+branch: session/2026-12-04-0824-issue-446
+focus: A_PATH_NAMING_ONE_OF_THE_PROCESS_OWN_DESCRIPTORS_IS_WRITTEN_TO_AN_OS_DUP_OF_IT_AFTER_FLUSHING_SYS_STDOUT_AND_SYS_STDERR_SO_OUT_DEV_STDOUT_LANDS_AFTER_WHAT_WAS_PRINTED
+phase: shipped
+delta:
+  files_changed: 3
+  tests_added: 17
+  suite: "4187 passed 7 skipped 26 deselected (after commit, py3.12; the same line on py3.11 before commit, macOS); ruff check + format clean"
+decisions_made: []
+measured: "origin/main 8958cb4 (macOS, py3.12), bench_streaming --n 3 --out /dev/stdout: > file -> rc 0, JSON from line 1, table heading on line 23; >> file holding one line -> that line, then JSON, table heading on line 24; piped -> JSON first. After: > file -> table heading line 1, JSON from line 9; >> file -> earlier line, table heading line 2, JSON from line 10; piped -> table heading line 1, JSON from line 9. Suite 4170 passed before, 4187 after. Revert (io_utils == main, pycache cleared, macOS, the two descriptor test files = 37 tests): 15 red, 22 green. Red = 11 of 12 new order tests + 4 agreement kinds (read-only file, directory, pipe read end, oversized fd number). Green = 1 deliberate control (stderr is line-buffered so its order was already right on macOS) + 21 cases main already handled on macOS. Linux was not available locally; the /proc/self/fd/1 parameters only exist on the ubuntu CI jobs. Resumed from the interrupted 2026-12-04 draft: its io_utils change and its edits to the alias test file were kept as written, tests/test_io_own_descriptor_order.py is new. PR #449."
+context_for_next_session:
+  - "_own_descriptor_RETURNS_THE_FD_NUMBER_FOR_DEV_STD_STREAMS_DEV_FD_N_AND_PROC_SELF_OR_OWN_PID_FD_N_another_process_proc_pid_fd_N_stays_on_the_open_as_given_path_from_444"
+  - "_check_own_descriptor_IS_SHARED_BY_check_writable_AND_THE_WRITER_fstat_plus_F_GETFL_access_mode_every_refusal_is_OSError_EBADF_naming_the_path_including_a_number_too_large_for_a_C_int"
+  - "DESCRIPTOR_TESTS_NOW_STATE_THE_EXPECTED_RESULT_PER_KIND_AND_NO_LONGER_COMPARE_WITH_Path_write_text_which_still_gives_the_platform_answer"
+  - "A_WRITE_THROUGH_A_READ_WRITE_DESCRIPTOR_LANDS_AT_ITS_CURRENT_OFFSET_AND_TRUNCATES_NOTHING_no_caller_in_this_repo_reads_its_destination_first"
+followups: []
+---
