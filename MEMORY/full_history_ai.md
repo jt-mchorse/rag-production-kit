@@ -4736,3 +4736,21 @@ context_for_next_session:
   - "REPO_ADDOPTS_ALREADY_HAS_q_so_passing_q_again_hides_the_pytest_summary_line"
 followups: []
 ---
+
+---
+session: 2026-12-07T09:04Z
+issue: 405
+branch: session/2026-10-27-issue-405
+focus: integrate_upstream_into_existing_contraction_fix_pr407
+phase: draft_integration
+delta:
+  files_changed: 2
+  tests_added: 0
+  validation: "1,352 related tests on Windows/Python 3.12 passed; whole-tree Ruff and format checks passed. Fixed benchmark k=1..6 decomposition, rankings and metrics match the recorded workload."
+context_for_next_session:
+  - "Integrated upstream 8614fc8 (including the punctuation-only step filter). The two append-only session histories were the only merge conflicts; both sides' entries were preserved."
+  - "The prior contraction implementation, README additions and 25 regression cases are byte-for-byte unchanged in the diff relative to the new base."
+  - "The previous head's two workflow runs report failure with zero jobs. No executed CI test failed. Keep the PR draft pending exact-head hosted requirements and maintainer review."
+decisions_made: []
+followups: []
+---

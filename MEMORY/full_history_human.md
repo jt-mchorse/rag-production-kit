@@ -4115,3 +4115,15 @@ resumed from a commit an interrupted session had left unpushed on 2026-12-04;
 it was kept as written after the check against the old code and the full
 suite were run again. Not changed: `Compare A and ?` still produces
 `What is ?` as one of its two sub-queries. PR #448.
+
+## 2026-12-07 — Issue #405: Integrate current upstream into draft PR #407
+**Branch:** session/2026-10-27-issue-405
+
+- Preserved the contribution and upstream punctuation-only step handling. Both session histories keep the existing branch entries and all upstream additions.
+- 1,352 related tests passed on Windows/Python 3.12. Ruff, formatting and the fixed benchmark comparison passed.
+
+**Why this work, this session:** Upstream changes produced conflicts on the existing contribution.
+
+**Open questions / blockers:** Hosted checks and maintainer review are still pending. The prior head's two failed workflow records ran zero jobs.
+
+**Next session:** Check exact-head CI and maintainer feedback. Codex assisted with this integration.
