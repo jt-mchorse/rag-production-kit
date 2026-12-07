@@ -4050,3 +4050,30 @@ helper with a plain file write instead of expecting one system's result; they
 passed on the Linux CI run with none skipped. Not fixed: `/dev/tty` in a
 process with no terminal still passes the check and fails at the write, since
 telling in advance would mean opening the device. PR #445.
+
+## 2026-12-07 — A "Then" step that is only punctuation is no longer searched (#447)
+
+The template rewriter splits a query such as "Install the CLI. Then run the
+tests." into one sub-query per step, and each sub-query is searched
+separately. A step that held only punctuation was kept as a step:
+`Install the CLI. Then?` became `('Install the CLI.', '?')`, and the `?` was
+embedded and searched next to the real step. The filter on steps asked whether
+the step was blank, meaning whitespace or invisible characters, and a `?` is
+not blank in that sense even though it contains no word to search for.
+
+The filter now asks the question it stood for: does the step contain at least
+one word token? A step without one is dropped, and if fewer than two steps are
+left the query is not split at all. The rewriter that asks a model for
+sub-queries had the same gap when the model returned an entry such as `"?"`;
+it now drops such an entry as long as another entry has a word in it, and
+leaves a list that is all punctuation as it was, so no query is newly refused.
+The shared definition of "blank", and what the retriever refuses, are
+unchanged.
+
+68 tests were added. Run against the old rewriter, 46 fail and 22 pass; the 22
+are cases the old code already got right and that must not move. The rewriter
+benchmark table in the README is the same before and after. The work was
+resumed from a commit an interrupted session had left unpushed on 2026-12-04;
+it was kept as written after the check against the old code and the full
+suite were run again. Not changed: `Compare A and ?` still produces
+`What is ?` as one of its two sub-queries. PR #448.
