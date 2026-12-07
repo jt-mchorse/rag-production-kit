@@ -4656,3 +4656,83 @@ context_for_next_session:
 decisions_made: []
 followups: []
 ---
+
+---
+session: 2026-12-01T08:26Z
+issue: 440
+branch: session/2026-11-30-0825-issue-440
+focus: DEMO_NEXTJS_LOCKFILE_REFRESHED_WITH_NPM_AUDIT_FIX_NO_FORCE_NEXT_15_5_18_TO_15_5_29_AND_THE_DEAD_NEXT_LINT_SCRIPT_DELETED_MAJOR_BUMPS_LEFT_TO_441
+phase: shipped
+delta:
+  files_changed: 2
+  tests_added: 0
+  suite: "4133 passed 7 skipped (after commit, py3.12); demo vitest 112 passed in 4 files; ruff check + format clean"
+decisions_made: []
+measured: "2026-12-01, Node 25.5.0 npm 11.8.0, clean npm ci. origin/main f67a1b7: npm audit --omit=dev 5 (4 high, 1 critical), npm audit 11 (3 moderate, 5 high, 3 critical). After npm audit fix without --force: 2 (1 moderate, 1 high) and 8 (4 moderate, 2 high, 2 critical); package.json ranges unchanged. Moved: next 15.5.18 to 15.5.29, sharp 0.34.5 to 0.35.6, nanoid 3.3.12 to 3.3.20, source-map-js 1.2.1 to 1.3.0, vite nested postcss 8.5.14 to 8.5.34. All 17 advisories against next itself cleared. Remaining production pair: postcss 8.4.31 (high) pinned exactly by next 15 including 15.5.29, fix is next 16.4.6. Remaining dev-only: tinypool, vitest (critical), @vitest/mocker, vite, vite-node, esbuild (moderate), fix is vitest 4.1.12. Gates on the new lock: typecheck, vitest, next build all exit 0. Built demo on port 4317 vs a main build on 4318: page 200 and 7680 bytes on both, differing only in asset hashes and build id; /api/stream 200 with 286 events on both, identical after removing timing fields; no q gives 400 on both. No revert probe (no tests added, no source change). PR #442."
+context_for_next_session:
+  - "NEXT_15_PINS_POSTCSS_8_4_31_EXACTLY_so_no_15_x_release_clears_the_postcss_advisories_only_next_16_does"
+  - "NPM_AUDIT_FIGURES_CHANGE_DAILY_remeasure_before_quoting_the_numbers_in_441"
+  - "DEMO_HAS_NO_LINT_SCRIPT_NOW_ci_gates_for_the_demo_are_typecheck_and_vitest_next_build_is_run_by_hand"
+followups: ["#441"]
+---
+
+---
+session: 2026-12-01T08:27Z
+issue: 439
+branch: session/2026-11-30-0825-issue-439
+focus: ATOMIC_WRITE_TEXT_NOW_WRITES_STRAIGHT_THROUGH_AN_EXISTING_DEVICE_FIFO_OR_SOCKET_AND_CHECK_WRITABLE_ANSWERS_FROM_THE_NODE_NOT_ITS_PARENT
+phase: shipped
+delta:
+  files_changed: 2
+  tests_added: 17
+  suite: "4150 passed 7 skipped 26 deselected (after commit, py3.12); exit 0 on py3.11; ruff check + format clean"
+decisions_made: []
+measured: "origin/main f67a1b7 (macOS non-root, py3.12): atomic_write_text('/dev/null','x') -> PermissionError(1) on /dev/.null.<hex>.tmp; check_writable('/dev/null') -> PermissionError(13); FIFO with a reader -> reader got nothing, path became a 5-byte regular file; bench_streaming --n 3 --out /dev/null -> rc 2. After: both return, reader got b'data\\n' and the path is still a FIFO, rc 0. Revert (io_utils == main, pycache cleared): 9 of 17 red, 8 green = 5 controls + 3 FIFO arms main already got right (pre-flight on a FIFO in a writable dir, read-only FIFO refused by pre-flight and by writer). Resumed from the interrupted 2026-11-30 draft: its io_utils change was kept as written, the test file is new. PR #443."
+context_for_next_session:
+  - "_is_non_regular_target_RUNS_AFTER_THE_SYMLINK_RESOLVE_exists_and_not_S_ISREG_and_not_S_ISDIR_then_plain_open_w_utf8_no_temp_rename_fsync_chmod_mkdir"
+  - "CHECK_WRITABLE_FOR_SUCH_A_NODE_IS_os_access_W_OK_ONLY_it_must_not_open_a_FIFO_and_does_not_ask_the_parent_a_socket_passes_the_check_and_fails_at_the_open"
+  - "FIFO_TESTS_USE_A_NONBLOCKING_POLLING_READER_AND_A_DAEMON_THREAD_JOIN_TIMEOUT_so_a_regression_fails_instead_of_hanging"
+  - "tests_test_capture_demo_stream_url_BINDS_FIXED_PORT_8765_it_failed_once_in_a_full_run_and_passed_alone_and_in_three_later_full_runs"
+followups: []
+---
+
+---
+session: 2026-12-03T08:28Z
+issue: 444
+branch: session/2026-12-02-0824-issue-444
+focus: DESCRIPTOR_ALIAS_SUCH_AS_DEV_STDOUT_IS_DECIDED_ON_THE_PATH_AS_GIVEN_AND_OPENED_AS_GIVEN_AND_CHECK_WRITABLE_REFUSES_A_SOCKET_FROM_STAT
+phase: shipped
+delta:
+  files_changed: 2
+  tests_added: 20
+  suite: "4170 passed 7 skipped 26 deselected (after commit, py3.12 and py3.11 on macOS; the same line in the PR's ubuntu py3.12 CI log); ruff check + format clean"
+decisions_made: []
+measured: "origin/main 33500cd (macOS non-root, py3.12): bench_streaming --n 3 --out /dev/stdout > file -> rc 2 naming /dev/fd/.1.<hex>.tmp; --out /dev/stderr 2> file -> rc 2 naming /dev/fd/.2.<hex>.tmp; piped -> rc 0; check_writable('/dev/fd/7') with fd 7 write-open on a regular file -> PermissionError(13); check_writable(bound socket) returned while atomic_write_text raised OSError(102); run_eval with the last suite file a socket -> rc 2 with faithfulness.json and recall_at_5.json replaced. After: rc 0 for both redirects, fd 7 check returns, socket check raises OSError(102), run_eval rc 2 with both earlier files untouched. Revert (io_utils == main, pycache cleared, macOS): 11 of 20 red, 9 green = 2 controls + piped case + mode-000 socket + 5 of 6 /dev/fd/N agreement kinds main already agreed on. Linux was not available locally; the ubuntu CI run on PR 445 passed with no skip from the new file. A mode-000 socket opens with EOPNOTSUPP(102) on macOS, not EACCES. Resumed from the interrupted 2026-12-02 draft: its io_utils change was kept, one comment claiming unmeasured Linux append behaviour was reworded, the test file is new. PR #445."
+context_for_next_session:
+  - "_is_descriptor_alias_RUNS_ON_THE_PATH_AS_GIVEN_BEFORE_THE_SYMLINK_RESOLVE_it_walks_the_link_chain_with_readlink_and_opens_nothing"
+  - "ON_LINUX_MAIN_REPLACED_THE_REDIRECT_TARGET_BY_RENAME_so_a_content_assertion_passes_there_and_only_the_SAME_INODE_assertion_distinguishes"
+  - "DESCRIPTOR_TESTS_ASSERT_PARITY_WITH_Path_write_text_NOT_ONE_PLATFORMS_ANSWER_linux_reopens_the_file_macos_duplicates_the_descriptor"
+  - "DEV_TTY_WITH_NO_CONTROLLING_TERMINAL_STILL_PASSES_check_writable_AND_FAILS_THE_OPEN_WITH_ENXIO_documented_not_fixed"
+followups: []
+---
+
+---
+session: 2026-12-07T08:24Z
+issue: 447
+branch: session/2026-12-04-0824-issue-447
+focus: THEN_SPLIT_AND_ANTHROPIC_REWRITER_KEEP_A_STEP_ONLY_WHEN_IT_HAS_A_WORD_TOKENS_TOKEN_SO_A_PUNCTUATION_ONLY_STEP_IS_NO_LONGER_SEARCHED
+phase: shipped
+delta:
+  files_changed: 2
+  tests_added: 68
+  suite: "4238 passed 7 skipped 26 deselected (after commit, py3.12 and py3.11 on macOS); ruff check + format clean"
+decisions_made: []
+measured: "origin/main 8958cb4 (macOS, py3.12): 'Install the CLI. Then?' -> ('Install the CLI.', '?'); 'Install the CLI. Then.' -> ('Install the CLI.', '.'); 'A. Then B. Then ?' -> ('A.', 'B.', '?'); AnthropicRewriter with the model returning ['Install the CLI', '?'] -> ('Install the CLI', '?'). After: the first two are no_decomposition with the query whole, the third is ('A.', 'B.'), the model list is ('Install the CLI',). Controls unchanged: 'Then   ' still no_decomposition, 'Then what?' still splits. Revert (rewriter.py == main, pycache cleared): 46 of 68 red, 22 green controls. bench_rewriter --k 3 before and after: baseline 0.625, rewriter 0.812, 3 improvements, 0 regressions, outputs differ only in elapsed ms. Resumed from the interrupted 2026-12-04 commit db49c48, kept as written after re-running the probe and the gates. PR 448."
+context_for_next_session:
+  - "_split_then_FILTERS_ON_word_tokens_NOT_is_blank_and_returns_None_when_fewer_than_two_steps_have_a_token"
+  - "AnthropicRewriter_DROPS_A_TOKENLESS_ENTRY_ONLY_WHEN_ANOTHER_ENTRY_HAS_A_TOKEN_an_all_punctuation_list_is_kept_not_refused"
+  - "is_blank_AND_RewriteResult_STILL_ACCEPT_A_LONE_QUESTION_MARK_changing_what_the_retriever_refuses_was_out_of_scope"
+  - "COMPARE_SPLIT_NOT_CHANGED_Compare_A_and_question_mark_still_gives_What_is_A_and_What_is_question_mark_the_template_supplies_the_tokens_no_issue_filed"
+  - "REPO_ADDOPTS_ALREADY_HAS_q_so_passing_q_again_hides_the_pytest_summary_line"
+followups: []
+---

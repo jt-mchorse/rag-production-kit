@@ -4026,3 +4026,92 @@ behave as before. PR #438.
 **Open questions / blockers:** Required hosted checks remain pending; prior Windows collection and runtime baseline limits are still disclosed. No full-suite success is claimed.
 
 **Next session:** Inspect exact-head CI and maintainer feedback. Codex assisted; no separate public comments or automatic merge were made.
+
+## 2026-12-01 — The Next.js demo's lockfile no longer pins packages with a critical advisory (#440)
+
+The demo's lockfile had not been refreshed since October, and the versions it
+pinned had picked up published security advisories, including a critical one
+against Next.js itself. The lockfile was regenerated with `npm audit fix`
+without `--force`, so every package stays inside the range `package.json`
+already allowed: Next.js went from 15.5.18 to 15.5.29, and sharp, nanoid and
+source-map-js moved to fixed releases. Measured on 2026-12-01, the production
+audit went from 5 findings (4 high, 1 critical) to 2 (1 moderate, 1 high), and
+the full audit from 11 to 8. The demo was type-checked, tested (112 tests) and
+built on the new lockfile, then started and compared with a build of main: the
+page and the streaming route answered the same way. The `lint` script was
+deleted because it had no ESLint setup behind it and checked nothing.
+
+What is left needs a major version bump and was not done here. Next.js 15
+depends on one exact, affected version of postcss, so only Next.js 16 clears
+that pair; the test-tool findings need vitest 4. Both are written up in #441
+for a decision. PR #442.
+
+## 2026-12-01 — Writing a result to /dev/null or a named pipe works again (#439)
+
+The helper that writes result files does it safely: it writes a temporary file
+next to the destination and then renames it into place. That is right for an
+ordinary file and wrong for anything else. Pointing `--out` at `/dev/null`
+failed, because the temporary file had to be created inside `/dev`, and the
+benchmark script exited 2. Pointing it at a named pipe was worse: the rename
+replaced the pipe with an ordinary file, so the program reading the pipe never
+received anything. The helper now checks what the destination is, after
+following links. If it already exists and is a device, a pipe or a socket, the
+text is written directly into it, the way a plain file write would. The
+pre-flight check used by the eval script follows the same rule: for such a
+destination it asks only whether the destination itself is writable, and it
+does not open it, because opening a pipe nobody is reading would wait forever.
+Ordinary files, read-only files, directories and missing files behave as
+before. PR #443.
+
+## 2026-12-03 — Writing a result to /dev/stdout works when output is redirected to a file (#444)
+
+Two destinations were still wrong after #443. The first: `--out /dev/stdout`
+failed when the command's output was redirected to a file. `/dev/stdout` is a
+name for something the program already has open. The helper followed the name
+to what was behind it before deciding how to write, and by then it looked like
+an ordinary file, so the helper tried its temporary-file-and-rename routine in
+a place where no file can be created. On macOS the benchmark script exited 2
+with an error naming a temporary file inside `/dev/fd`. The helper now
+recognises such names (`/dev/stdout`, `/dev/stderr`, `/dev/fd/N`, the `/proc`
+equivalents on Linux, and links to any of them) before following them, and
+writes straight into them, as a plain file write does.
+
+The second: the pre-flight check that the eval script runs before writing its
+three result files accepted a Unix socket, which cannot be written as a file.
+The script then replaced the first two result files and failed on the third.
+The check now refuses a socket up front, without opening it, so nothing is
+replaced.
+
+Twenty tests were added. Linux and macOS behave differently for these names,
+and only macOS was available while writing them, so the tests compare the
+helper with a plain file write instead of expecting one system's result; they
+passed on the Linux CI run with none skipped. Not fixed: `/dev/tty` in a
+process with no terminal still passes the check and fails at the write, since
+telling in advance would mean opening the device. PR #445.
+
+## 2026-12-07 — A "Then" step that is only punctuation is no longer searched (#447)
+
+The template rewriter splits a query such as "Install the CLI. Then run the
+tests." into one sub-query per step, and each sub-query is searched
+separately. A step that held only punctuation was kept as a step:
+`Install the CLI. Then?` became `('Install the CLI.', '?')`, and the `?` was
+embedded and searched next to the real step. The filter on steps asked whether
+the step was blank, meaning whitespace or invisible characters, and a `?` is
+not blank in that sense even though it contains no word to search for.
+
+The filter now asks the question it stood for: does the step contain at least
+one word token? A step without one is dropped, and if fewer than two steps are
+left the query is not split at all. The rewriter that asks a model for
+sub-queries had the same gap when the model returned an entry such as `"?"`;
+it now drops such an entry as long as another entry has a word in it, and
+leaves a list that is all punctuation as it was, so no query is newly refused.
+The shared definition of "blank", and what the retriever refuses, are
+unchanged.
+
+68 tests were added. Run against the old rewriter, 46 fail and 22 pass; the 22
+are cases the old code already got right and that must not move. The rewriter
+benchmark table in the README is the same before and after. The work was
+resumed from a commit an interrupted session had left unpushed on 2026-12-04;
+it was kept as written after the check against the old code and the full
+suite were run again. Not changed: `Compare A and ?` still produces
+`What is ?` as one of its two sub-queries. PR #448.
