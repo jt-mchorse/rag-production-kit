@@ -26,6 +26,11 @@ import sys
 from pathlib import Path
 from typing import Any
 
+try:  # POSIX only; a descriptor alias does not exist anywhere else.
+    import fcntl
+except ImportError:  # pragma: no cover - Windows
+    fcntl = None  # type: ignore[assignment]
+
 # Cap the target basename's contribution to the temp filename. The temp name
 # is `.<base>.<random>.tmp`; the affixes add ~20 bytes, so prepending a full
 # basename that is itself near NAME_MAX (255 on ext4/APFS) overflows the limit
@@ -179,23 +184,52 @@ def _is_non_regular_target(target: Path) -> bool:
     return not stat.S_ISREG(mode) and not stat.S_ISDIR(mode)
 
 
-# A path that names an open descriptor of this process rather than a directory
-# entry. `/dev/stdout` is a link to one of the others on both Linux
+# A path that names an open descriptor rather than a directory entry.
+# `/dev/stdout` is a link to one of the others on both Linux
 # (`/proc/self/fd/1`) and macOS (`fd/1`, i.e. `/dev/fd/1`).
 _DESCRIPTOR_ALIAS = re.compile(
-    r"/dev/fd/\d+"
-    r"|/dev/std(?:in|out|err)"
-    r"|/proc/(?:self|thread-self|\d+)(?:/task/\d+)?/fd/\d+"
+    r"/dev/fd/(?P<dev_fd>[0-9]+)"
+    r"|/dev/std(?P<std>in|out|err)"
+    r"|/proc/(?P<owner>self|thread-self|[0-9]+)(?:/task/[0-9]+)?/fd/(?P<proc_fd>[0-9]+)"
 )
+_STANDARD_STREAM_FDS = {"in": 0, "out": 1, "err": 2}
 
 # Longest symlink chain followed while looking for a descriptor alias. The
 # kernel gives up at 40 on Linux and 32 on macOS, so a longer chain is a loop.
 _MAX_LINK_HOPS = 40
 
-# Linux opens `/proc/self/fd/N` as a NEW open of whatever the descriptor refers
+# Linux opens `/proc/<pid>/fd/N` as a NEW open of whatever the descriptor refers
 # to, so a socket behind it is refused like a socket path. macOS and the BSDs
 # duplicate descriptor N instead, and a write to a socket descriptor succeeds.
+# Only asked for another process's descriptor: one of our own is never opened
+# by path (see `_write_own_descriptor`).
 _DESCRIPTOR_PATH_REOPENS = sys.platform.startswith("linux")
+
+
+def _descriptor_alias_match(path: Path) -> re.Match[str] | None:
+    """The `_DESCRIPTOR_ALIAS` match for *path* or for a link on the way to what it names.
+
+    Each hop is compared with its directory resolved, so `/dev/fd/1` matches on
+    Linux, where `/dev/fd` is itself a link to `/proc/self/fd`, and so does a
+    path reaching `/dev/fd` through a linked directory. Nothing is opened. A
+    name that is not a link ends the walk; so does a chain longer than the
+    kernel would follow, which is left to raise its own `ELOOP` later.
+    """
+    current = os.path.abspath(path)
+    for _ in range(_MAX_LINK_HOPS):
+        head, tail = os.path.split(current)
+        resolved_head = os.path.realpath(head)
+        match = _DESCRIPTOR_ALIAS.fullmatch(current) or _DESCRIPTOR_ALIAS.fullmatch(
+            os.path.join(resolved_head, tail)
+        )
+        if match is not None:
+            return match
+        try:
+            link = os.readlink(current)
+        except OSError:
+            return None
+        current = os.path.normpath(os.path.join(resolved_head, link))
+    return None
 
 
 def _is_descriptor_alias(path: Path) -> bool:
@@ -209,29 +243,101 @@ def _is_descriptor_alias(path: Path) -> bool:
     temp-plus-rename path: on macOS the temp file went into `/dev/fd` and
     `--out /dev/stdout > file` failed naming `/dev/fd/.1.<hex>.tmp`. With stdout
     a pipe, Linux resolves it to a `pipe:[N]` name that does not exist as a
-    path at all. `Path.write_text` opens the name it was given in every one of
-    those cases, and so does the writer once this is True.
-
-    Each hop is compared with its directory resolved, so `/dev/fd/1` matches on
-    Linux, where `/dev/fd` is itself a link to `/proc/self/fd`, and so does a
-    path reaching `/dev/fd` through a linked directory. Nothing is opened. A
-    name that is not a link ends the walk; so does a chain longer than the
-    kernel would follow, which is left to raise its own `ELOOP` later.
+    path at all. See `_descriptor_alias_match` for how the name is walked.
     """
-    current = os.path.abspath(path)
-    for _ in range(_MAX_LINK_HOPS):
-        head, tail = os.path.split(current)
-        resolved_head = os.path.realpath(head)
-        if _DESCRIPTOR_ALIAS.fullmatch(current) or _DESCRIPTOR_ALIAS.fullmatch(
-            os.path.join(resolved_head, tail)
-        ):
-            return True
+    return _descriptor_alias_match(path) is not None
+
+
+def _own_descriptor(path: Path) -> int | None:
+    """The descriptor number of THIS process that *path* names, or `None` (#446).
+
+    `/dev/stdin|stdout|stderr`, `/dev/fd/N`, `/proc/self/fd/N`,
+    `/proc/thread-self/fd/N` and `/proc/<this pid>/...fd/N`, or a link to one.
+    Another process's `/proc/<pid>/fd/N` is a descriptor alias but not one of
+    ours: there is nothing to duplicate, so it stays on the open-as-given path.
+    Only the name is read here; whether descriptor N is open and writable is
+    `_check_own_descriptor`'s question.
+    """
+    match = _descriptor_alias_match(path)
+    if match is None:
+        return None
+    if match["std"] is not None:
+        return _STANDARD_STREAM_FDS[match["std"]]
+    if match["dev_fd"] is not None:
+        return int(match["dev_fd"])
+    if match["owner"] in ("self", "thread-self", str(os.getpid())):
+        return int(match["proc_fd"])
+    return None
+
+
+def _bad_descriptor(path: Path) -> OSError:
+    return OSError(errno.EBADF, os.strerror(errno.EBADF), str(path))
+
+
+def _check_own_descriptor(fd: int, path: Path) -> None:
+    """Raise `OSError(EBADF)` naming *path* if descriptor *fd* cannot be written (#446).
+
+    The one answer `check_writable` and the writer share, so they cannot
+    disagree. Not open: `fstat` says `EBADF`. A number too large to be a
+    descriptor at all makes `fstat` raise `OverflowError`, which no write seam
+    catches, so it is reported as the same `EBADF`. Open but not for writing (a
+    read-only file, a directory, the read end of a pipe): a `write` to it fails
+    with `EBADF`, and the access mode says so without writing anything.
+
+    Nothing about the path's permission bits is asked. The descriptor is
+    already open, and its access mode is what a write to it obeys: `> file`
+    followed by `chmod 444 file` still writes.
+    """
+    try:
+        os.fstat(fd)
+    except OverflowError:
+        raise _bad_descriptor(path) from None
+    except OSError as exc:
+        raise OSError(exc.errno, exc.strerror, str(path)) from None
+    if fcntl is not None and fcntl.fcntl(fd, fcntl.F_GETFL) & os.O_ACCMODE == os.O_RDONLY:
+        raise _bad_descriptor(path)
+
+
+def _write_own_descriptor(fd: int, path: Path, text: str) -> None:
+    """Write *text* to this process's open descriptor *fd*, which *path* names (#446).
+
+    To a duplicate of the descriptor, not to a fresh open of the path. A
+    duplicate shares the descriptor's file offset and its append flag, so the
+    text lands where the descriptor already is: after what this process has
+    printed, and after the earlier lines of a `>> log` redirect. Nothing is
+    truncated. Opening the path does that on macOS, where `/dev/fd/N`
+    duplicates the descriptor, but on Linux `/proc/self/fd/N` is a second,
+    independent open of the file with its own offset 0, and mode "w" truncates
+    what was already printed there. Duplicating gives one result on both.
+
+    `sys.stdout` and `sys.stderr` are flushed first. Text printed through them
+    sits in Python's buffer whenever the stream is not a terminal, and without
+    the flush it reached the file or pipe AFTER this write, at interpreter
+    exit: `bench_streaming --out /dev/stdout > file` held the JSON first and
+    the table it had printed earlier second.
+
+    The bytes go through `os.write` on the duplicate, which is closed on every
+    path out. A failed write raises the kernel's `OSError` with *path* as its
+    filename, which the CLI write seams turn into exit 2.
+    """
+    for stream in (sys.stdout, sys.stderr):
+        # A closed or detached stream (ValueError), one replaced by `None`
+        # (AttributeError) or one whose reader has gone (OSError) has nothing
+        # this write can be put behind.
+        with contextlib.suppress(OSError, ValueError, AttributeError):
+            stream.flush()
+    _check_own_descriptor(fd, path)
+    data = text.encode("utf-8")
+    try:
+        duplicate = os.dup(fd)
         try:
-            link = os.readlink(current)
-        except OSError:
-            return False
-        current = os.path.normpath(os.path.join(resolved_head, link))
-    return False
+            view = memoryview(data)
+            while view:
+                view = view[os.write(duplicate, view) :]
+        finally:
+            os.close(duplicate)
+    except OSError as exc:
+        raise OSError(exc.errno, exc.strerror, str(path)) from None
 
 
 def _socket_open_error(target: Path) -> OSError:
@@ -276,19 +382,27 @@ def check_writable(path: str | Path) -> None:
     failed the write, after the files before it had been replaced (#444). The
     answer comes from `stat`; the socket is not opened or connected to.
 
-    A descriptor alias (`/dev/stdout`, `/dev/fd/N`, `/proc/self/fd/N`, or a
-    link to one; see `_is_descriptor_alias`) is checked as given, not
-    resolved, because the writer opens it as given (#444). A descriptor that is
-    not open raises the `stat` error; one that is not writable, or is a
-    directory, is refused. Its parent is not asked about.
+    A path naming one of this process's own descriptors (`/dev/stdout`,
+    `/dev/fd/N`, `/proc/self/fd/N`, or a link to one; see `_own_descriptor`) is
+    answered from the descriptor, because the writer writes to a duplicate of
+    it (#446): `EBADF` naming the path if it is not open or not open for
+    writing, which covers a directory. See `_check_own_descriptor`. Another
+    process's `/proc/<pid>/fd/N` is checked as given, not resolved, because
+    the writer opens it as given (#444). Neither asks about a parent.
 
-    One case this check passes and the write then fails: a terminal device
-    such as `/dev/tty` in a process with no controlling terminal. It is a
+    Two cases this check passes and the write then fails. A terminal device
+    such as `/dev/tty` in a process with no controlling terminal: it is a
     writable character device to `stat` and `access`, and only the open reports
     `ENXIO`. Predicting that means opening the device, which this check does
-    not do for any target.
+    not do for any target. And a descriptor that is open for writing but whose
+    write fails anyway, such as a pipe whose reader has gone (`EPIPE`): only a
+    write finds that out.
     """
     given = Path(path)
+    own_fd = _own_descriptor(given)
+    if own_fd is not None:
+        _check_own_descriptor(own_fd, given)
+        return
     if _is_descriptor_alias(given):
         mode = os.stat(given).st_mode
         if not os.access(given, os.W_OK):
@@ -344,17 +458,22 @@ def atomic_write_text(path: str | Path, text: str) -> None:
     # propagates like every other one from this function.
     #
     # A descriptor alias (`/dev/stdout`, `/dev/fd/N`, `/proc/self/fd/N`, or a
-    # link to one) is decided first, on the path as given, and opened as given
-    # (#444). After the resolve it can look like a regular file (stdout
-    # redirected to one) or like a path that does not exist (a Linux pipe), and
-    # temp+rename is wrong for both. What the open does to a redirected file is
-    # the platform's answer, the same one `Path.write_text` gets. macOS
-    # duplicates the descriptor, so the text lands at the descriptor's own
-    # offset (measured: after a line already in a file opened for append).
-    # Linux documents `/proc/self/fd/N` as a fresh open of the same file, so
-    # mode "w" applies to it; the tests pin only that this function and
-    # `Path.write_text` leave the same bytes.
+    # link to one) is decided first, on the path as given (#444). After the
+    # resolve it can look like a regular file (stdout redirected to one) or
+    # like a path that does not exist (a Linux pipe), and temp+rename is wrong
+    # for both.
+    #
+    # One that names a descriptor of THIS process is written to a duplicate of
+    # that descriptor, after flushing `sys.stdout` and `sys.stderr` (#446). So
+    # `--out /dev/stdout` puts the text after what the process already
+    # printed, for `> file`, `>> file` and a pipe, on Linux and macOS alike.
+    # See `_write_own_descriptor`. Another process's `/proc/<pid>/fd/N` cannot
+    # be duplicated and is opened as given.
     given = Path(path)
+    own_fd = _own_descriptor(given)
+    if own_fd is not None:
+        _write_own_descriptor(own_fd, given, text)
+        return
     if _is_descriptor_alias(given):
         with open(given, "w", encoding="utf-8") as out:
             out.write(text)

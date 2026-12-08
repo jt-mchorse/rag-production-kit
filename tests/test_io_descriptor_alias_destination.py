@@ -1,4 +1,4 @@
-"""Descriptor aliases are opened as given, and the pre-flight refuses a socket (#444).
+"""Descriptor aliases are decided on the path as given, and the pre-flight refuses a socket (#444).
 
 Two targets #439 left wrong.
 
@@ -9,22 +9,28 @@ what it was. On macOS ``/dev/fd/1`` then looks like a regular file, the temp
 file is attempted inside ``/dev/fd``, and the write fails naming
 ``/dev/fd/.1.<hex>.tmp``. On Linux the resolve returns the redirect target's
 real path, so the file is replaced by rename and the descriptor the caller
-still holds points at an unlinked file. `Path.write_text` opens the name it
-was given, and so does the writer now.
+still holds points at an unlinked file. The writer now decides on the name it
+was given.
 
 B. `check_writable` returned for a Unix socket that `atomic_write_text` then
 could not open, so `evals.run_eval` replaced two suite files before failing
 on the third.
 
-What these tests assert is chosen to hold on Linux and macOS alike, because
-the two disagree about what opening a descriptor alias does (Linux opens the
-file afresh; macOS duplicates the descriptor). No expected value is one
-platform's answer:
+Linux and macOS disagree about what OPENING a descriptor alias does (Linux
+opens the file afresh, with its own offset, and mode "w" truncates it; macOS
+duplicates the descriptor). Since #446 a path naming one of this process's own
+descriptors is not opened at all: the writer duplicates the descriptor itself,
+so the expected values below are the same on both systems and are no longer
+compared with `Path.write_text`, which still gives the platform's answer:
 
 - a redirected file is the SAME inode afterwards and holds the text;
-- for an appended file, the bytes equal what `Path.write_text` leaves there;
-- for each kind of descriptor, `check_writable`, `atomic_write_text` and
-  `Path.write_text` succeed together or raise the same error together.
+- an appended file keeps its earlier line and gains the text after it;
+- for each kind of descriptor, `check_writable` and `atomic_write_text`
+  succeed together or raise the same error together, and which of the two it
+  is depends only on whether the descriptor is open for writing.
+
+The order of the text relative to what the process already printed is pinned
+in `tests/test_io_own_descriptor_order.py`.
 
 Every case that touches a descriptor runs in a child process with a timeout,
 so pytest's own capture of fd 1 and 2 is not involved and nothing can hang
@@ -34,6 +40,7 @@ timeout.
 
 from __future__ import annotations
 
+import errno
 import json
 import os
 import socket
@@ -66,27 +73,19 @@ not_root = pytest.mark.skipif(
     reason="root bypasses permission bits",
 )
 
-# The child pre-flights the target, then writes it. `sys.argv[1]` is the
-# target, `sys.argv[2]` the writer to use.
+# The child pre-flights the target, then writes it. `sys.argv[1]` is the target.
 _WRITE_CHILD = """
 import sys
-from pathlib import Path
 from rag_kit.io_utils import atomic_write_text, check_writable
-target, writer = sys.argv[1], sys.argv[2]
-text = "caf\\u00e9 \\u2713\\nsecond line\\n"
-if writer == "atomic":
-    check_writable(target)
-    atomic_write_text(target, text)
-else:
-    Path(target).write_text(text, encoding="utf-8")
+target = sys.argv[1]
+check_writable(target)
+atomic_write_text(target, "caf\\u00e9 \\u2713\\nsecond line\\n")
 """
 
 
-def _child(
-    target: str, *, writer: str = "atomic", **kwargs: Any
-) -> subprocess.CompletedProcess[bytes]:
+def _child(target: str, **kwargs: Any) -> subprocess.CompletedProcess[bytes]:
     return subprocess.run(
-        [sys.executable, "-c", _WRITE_CHILD, target, writer],
+        [sys.executable, "-c", _WRITE_CHILD, target],
         cwd=str(_REPO_ROOT),
         check=False,
         timeout=_CHILD_TIMEOUT_S,
@@ -112,7 +111,7 @@ def _run_with_timeout(fn: Callable[[], None]) -> None:
         raise errors[0]
 
 
-# -- A: a descriptor alias is opened as given ----------------------------------
+# -- A: a descriptor alias is written as the descriptor it names ---------------
 
 
 @pytest.mark.parametrize("stream", ["stdout", "stderr"])
@@ -138,23 +137,20 @@ def test_std_stream_redirected_to_a_file_is_written_into_that_file(
     assert sorted(p.name for p in tmp_path.iterdir()) == ["out.txt"]
 
 
-def test_stdout_appended_to_a_file_leaves_what_write_text_leaves(tmp_path: Path) -> None:
-    # `>> file` with a line already in it. Linux and macOS differ on whether
-    # that line survives, and so does `Path.write_text`; the helper must leave
-    # the same bytes as `Path.write_text` does, in the same file.
-    results: dict[str, bytes] = {}
-    for writer in ("atomic", "plain"):
-        out = tmp_path / f"{writer}.txt"
-        out.write_bytes(b"first line\n")
-        with open(out, "ab") as handle:
-            inode = os.fstat(handle.fileno()).st_ino
-            proc = _child("/dev/stdout", writer=writer, stdout=handle, stderr=subprocess.PIPE)
-        assert proc.returncode == 0, proc.stderr.decode(errors="replace")
-        assert os.stat(out).st_ino == inode
-        results[writer] = out.read_bytes()
-    assert results["atomic"] == results["plain"]
-    assert results["atomic"].endswith(_TEXT.encode())
-    assert sorted(p.name for p in tmp_path.iterdir()) == ["atomic.txt", "plain.txt"]
+def test_stdout_appended_to_a_file_keeps_the_earlier_line(tmp_path: Path) -> None:
+    # `>> file` with a line already in it. The writer duplicates descriptor 1,
+    # which carries the append flag, so the line survives on Linux and macOS
+    # alike (#446). Opening `/dev/stdout` instead, as #444 did, left the
+    # platform's answer: Linux truncates the file through its fresh open.
+    out = tmp_path / "out.txt"
+    out.write_bytes(b"first line\n")
+    with open(out, "ab") as handle:
+        inode = os.fstat(handle.fileno()).st_ino
+        proc = _child("/dev/stdout", stdout=handle, stderr=subprocess.PIPE)
+    assert proc.returncode == 0, proc.stderr.decode(errors="replace")
+    assert os.stat(out).st_ino == inode
+    assert out.read_bytes() == b"first line\n" + _TEXT.encode()
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["out.txt"]
 
 
 def test_stdout_piped_delivers_the_text_to_the_reader() -> None:
@@ -199,10 +195,9 @@ def test_symlink_to_dev_stdout_is_written_through_and_stays_a_link(tmp_path: Pat
 
 
 def test_bench_streaming_out_dev_stdout_redirected_exits_0(tmp_path: Path) -> None:
-    # The command from the issue. Only the exit code, the absence of the error
-    # line and the file's identity are asserted: the script also prints its
-    # table to stdout, and how the two interleave in the file is the
-    # platform's answer.
+    # The command from #444. The exit code, the absence of the error line and
+    # the file's identity are asserted here; that the table comes first and the
+    # JSON second is asserted in `tests/test_io_own_descriptor_order.py` (#446).
     out = tmp_path / "bench.out"
     with open(out, "wb") as handle:
         inode = os.fstat(handle.fileno()).st_ino
@@ -221,19 +216,25 @@ def test_bench_streaming_out_dev_stdout_redirected_exits_0(tmp_path: Path) -> No
     assert sorted(p.name for p in tmp_path.iterdir()) == ["bench.out"]
 
 
-# The child opens one descriptor of the named kind, then asks the pre-flight,
-# the writer and `Path.write_text` about `/dev/fd/N` in that order, and prints
-# what each did as JSON.
+# The child opens one descriptor of the named kind, then asks the pre-flight
+# and the writer about the path naming it, in that order, and writes what each
+# did as JSON to the file named by `sys.argv[3]` (not to stdout, which one of
+# the kinds closes).
 _AGREEMENT_CHILD = """
-import json, os, socket, sys, tempfile
+import json, os, socket, sys
 from pathlib import Path
 from rag_kit.io_utils import atomic_write_text, check_writable
-kind, scratch = sys.argv[1], Path(sys.argv[2])
+kind, scratch, report = sys.argv[1], Path(sys.argv[2]), Path(sys.argv[3])
 regular = scratch / "regular.txt"
 regular.write_text("", encoding="utf-8")
 keep = []
+target = None
 if kind == "write_only_file":
     fd = os.open(regular, os.O_WRONLY)
+elif kind == "read_write_file":
+    fd = os.open(regular, os.O_RDWR)
+elif kind == "append_file":
+    fd = os.open(regular, os.O_WRONLY | os.O_APPEND)
 elif kind == "read_only_file":
     fd = os.open(regular, os.O_RDONLY)
 elif kind == "directory":
@@ -241,44 +242,78 @@ elif kind == "directory":
 elif kind == "closed":
     fd = os.open(regular, os.O_RDONLY)
     os.close(fd)
+elif kind == "closed_stdout":
+    os.close(1)
+    target = "/dev/stdout"
 elif kind == "pipe_write_end":
     read_end, fd = os.pipe()
     keep.append(read_end)
+elif kind == "pipe_read_end":
+    fd, write_end = os.pipe()
+    keep.append(write_end)
 elif kind == "socket":
     ours, theirs = socket.socketpair()
     keep.extend([ours, theirs])
     fd = ours.fileno()
+elif kind == "number_too_large_for_a_descriptor":
+    target = "/dev/fd/99999999999999999999"
 else:
     raise SystemExit(f"unknown kind {kind}")
-target = f"/dev/fd/{fd}"
+if target is None:
+    target = f"/dev/fd/{fd}"
 outcome = {}
 for name, call in (
     ("check_writable", lambda: check_writable(target)),
     ("atomic_write_text", lambda: atomic_write_text(target, "x\\n")),
-    ("write_text", lambda: Path(target).write_text("x\\n", encoding="utf-8")),
 ):
     try:
         call()
         outcome[name] = "ok"
     except OSError as exc:
-        outcome[name] = f"{type(exc).__name__} errno={exc.errno}"
+        outcome[name] = f"{type(exc).__name__} errno={exc.errno} filename={exc.filename}"
+    except Exception as exc:
+        outcome[name] = f"not an OSError: {type(exc).__name__}: {exc}"
+outcome["target"] = target
 outcome["created"] = sorted(p.name for p in scratch.iterdir())
-print(json.dumps(outcome))
+report.write_text(json.dumps(outcome), encoding="utf-8")
 """
 
 
 @pytest.mark.parametrize(
-    "kind",
-    ["write_only_file", "read_only_file", "directory", "closed", "pipe_write_end", "socket"],
+    ("kind", "writable"),
+    [
+        ("write_only_file", True),
+        ("read_write_file", True),
+        ("append_file", True),
+        ("pipe_write_end", True),
+        ("socket", True),
+        ("read_only_file", False),
+        ("directory", False),
+        ("closed", False),
+        ("closed_stdout", False),
+        ("pipe_read_end", False),
+        ("number_too_large_for_a_descriptor", False),
+    ],
 )
-def test_preflight_writer_and_write_text_agree_on_a_dev_fd_path(tmp_path: Path, kind: str) -> None:
-    # What each kind of descriptor does differs by platform (a read-only
-    # descriptor on a writable file is refused on macOS and reopened for
-    # writing on Linux; a socket descriptor is written on macOS and refused on
-    # Linux). The contract is the same everywhere: the pre-flight predicts the
-    # writer, and the writer does what `Path.write_text` does.
+def test_preflight_and_writer_agree_on_a_path_naming_an_own_descriptor(
+    tmp_path: Path, kind: str, writable: bool
+) -> None:
+    # The pre-flight predicts the writer, and what both say depends only on
+    # whether the descriptor is open for writing, on Linux and macOS alike:
+    # the writer duplicates the descriptor and never opens the path (#446).
+    # Under #444 the path was opened, so the answers were the platform's (a
+    # read-only descriptor on a writable file was reopened for writing on
+    # Linux; a socket descriptor was refused there) and were compared with
+    # `Path.write_text` instead of being stated.
+    #
+    # A refusal is `EBADF` naming the path. For the number no descriptor can
+    # have, that is instead of an `OverflowError`, which is not an `OSError`
+    # and would pass every write seam as a traceback.
+    scratch = tmp_path / "scratch"
+    scratch.mkdir()
+    report = tmp_path / "report.json"
     proc = subprocess.run(
-        [sys.executable, "-c", _AGREEMENT_CHILD, kind, str(tmp_path)],
+        [sys.executable, "-c", _AGREEMENT_CHILD, kind, str(scratch), str(report)],
         cwd=str(_REPO_ROOT),
         check=False,
         capture_output=True,
@@ -286,9 +321,10 @@ def test_preflight_writer_and_write_text_agree_on_a_dev_fd_path(tmp_path: Path, 
         timeout=_CHILD_TIMEOUT_S,
     )
     assert proc.returncode == 0, proc.stderr
-    outcome = json.loads(proc.stdout)
-    assert outcome["atomic_write_text"] == outcome["write_text"], outcome
-    assert outcome["check_writable"] == outcome["atomic_write_text"], outcome
+    outcome = json.loads(report.read_text(encoding="utf-8"))
+    expected = "ok" if writable else f"OSError errno={errno.EBADF} filename={outcome['target']}"
+    assert outcome["atomic_write_text"] == expected, outcome
+    assert outcome["check_writable"] == expected, outcome
     # No temp file, and no regular file standing in for the descriptor.
     assert outcome["created"] == ["regular.txt"], outcome
 
