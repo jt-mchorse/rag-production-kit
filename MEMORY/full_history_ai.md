@@ -4691,3 +4691,22 @@ context_for_next_session:
   - "A_WRITE_THROUGH_A_READ_WRITE_DESCRIPTOR_LANDS_AT_ITS_CURRENT_OFFSET_AND_TRUNCATES_NOTHING_no_caller_in_this_repo_reads_its_destination_first"
 followups: []
 ---
+
+---
+session: 2026-12-09T08:24Z
+issue: 450
+branch: session/2026-12-08-0824-issue-450
+focus: A_DESCRIPTOR_PATH_DIGIT_RUN_LONGER_THAN_TEN_SIGNIFICANT_DIGITS_NEVER_REACHES_INT_AND_IS_REFUSED_AS_EBADF_SO_4301_DIGITS_IS_NO_LONGER_A_VALUEERROR_TRACEBACK
+phase: shipped
+delta:
+  files_changed: 2
+  tests_added: 9
+  suite: "4264 passed 7 skipped 26 deselected (after commit, py3.12; the same line on py3.11 before commit, macOS); ruff check + format clean"
+decisions_made: []
+measured: "origin/main dda9937 (macOS, py3.12): bench_streaming --n 2 --out /dev/fd/<4301 nines> -> ValueError traceback, rc 1; <4300 nines> -> the failed-to-write line, rc 2; check_writable and atomic_write_text on /dev/fd/<4301 nines> and /proc/self/fd/<4301 nines> -> ValueError, all four calls. After: the 4301-digit command -> failed-to-write line, rc 2, no traceback. Suite 4255 passed before, 4264 after. Revert (io_utils == main, pycache cleared, the two descriptor test files = 46 tests): 6 red, 40 green. Of the 9 new tests 6 are red (4301-digit command; 4301-digit /dev/fd, /proc/self/fd and /proc/pid/task/N/fd/N rows; 100000-digit row; 4301 leading zeros before an open descriptor number) and 3 are green controls (4300-digit command, 4300-digit row, /dev/fd/2147483648). Neighbours run with 4301 digits and already rc 2 without a traceback: bench_reranker --k and --candidates. Linux was not available locally. Resumed from the interrupted 2026-12-08 draft: its io_utils change and test rows were kept as written after reproducing, re-running the probe and the gates. PR 451."
+context_for_next_session:
+  - "_descriptor_number_STRIPS_LEADING_ZEROS_AND_RETURNS_NO_DESCRIPTOR_MINUS_ONE_FOR_MORE_THAN_TEN_SIGNIFICANT_DIGITS_fstat_of_minus_one_is_EBADF"
+  - "ELEVEN_TO_4300_DIGIT_NUMBERS_NOW_ALSO_SKIP_INT_AND_GET_THE_SAME_EBADF_THEY_GOT_BEFORE_THROUGH_THE_OverflowError_ARM_which_still_serves_ten_digit_numbers_above_a_C_int"
+  - "run_eval_int_of_a_comment_id_SITS_UNDER_except_OSError_ValueError_so_it_was_not_a_neighbour"
+followups: []
+---
