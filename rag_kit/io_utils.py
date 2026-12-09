@@ -194,6 +194,16 @@ _DESCRIPTOR_ALIAS = re.compile(
 )
 _STANDARD_STREAM_FDS = {"in": 0, "out": 1, "err": 2}
 
+# A descriptor is a C `int`, so its number has at most this many digits once
+# leading zeros are dropped (`2**31 - 1` has ten). A longer run of digits in a
+# descriptor path names no descriptor, and is never handed to `int()`: past
+# 4300 digits `int()` raises `ValueError` (#450). See `_descriptor_number`.
+_MAX_DESCRIPTOR_DIGITS = 10
+
+# What `_descriptor_number` returns for such a run: the number no descriptor
+# has, which `fstat` and `dup` both refuse with `EBADF`.
+_NO_DESCRIPTOR = -1
+
 # Longest symlink chain followed while looking for a descriptor alias. The
 # kernel gives up at 40 on Linux and 32 on macOS, so a longer chain is a loop.
 _MAX_LINK_HOPS = 40
@@ -248,6 +258,22 @@ def _is_descriptor_alias(path: Path) -> bool:
     return _descriptor_alias_match(path) is not None
 
 
+def _descriptor_number(digits: str) -> int:
+    """The descriptor number a run of *digits* in a descriptor path spells (#450).
+
+    Leading zeros do not count, as they do not for `int()`: `/dev/fd/01` is
+    descriptor 1. A run with more than `_MAX_DESCRIPTOR_DIGITS` digits after
+    them is `_NO_DESCRIPTOR`, whatever its length, so no input reaches the
+    4300-digit limit at which `int()` raises a `ValueError` that no write seam
+    catches. `/dev/fd/<4301 digits>` was that traceback at exit 1 where
+    `/dev/fd/<4300 digits>` was `EBADF` at exit 2.
+    """
+    significant = digits.lstrip("0")
+    if len(significant) > _MAX_DESCRIPTOR_DIGITS:
+        return _NO_DESCRIPTOR
+    return int(significant or "0")
+
+
 def _own_descriptor(path: Path) -> int | None:
     """The descriptor number of THIS process that *path* names, or `None` (#446).
 
@@ -256,7 +282,9 @@ def _own_descriptor(path: Path) -> int | None:
     Another process's `/proc/<pid>/fd/N` is a descriptor alias but not one of
     ours: there is nothing to duplicate, so it stays on the open-as-given path.
     Only the name is read here; whether descriptor N is open and writable is
-    `_check_own_descriptor`'s question.
+    `_check_own_descriptor`'s question. An N too long to be a descriptor
+    number is still one of ours, and comes back as `_NO_DESCRIPTOR` so that
+    the same question refuses it.
     """
     match = _descriptor_alias_match(path)
     if match is None:
@@ -264,9 +292,9 @@ def _own_descriptor(path: Path) -> int | None:
     if match["std"] is not None:
         return _STANDARD_STREAM_FDS[match["std"]]
     if match["dev_fd"] is not None:
-        return int(match["dev_fd"])
+        return _descriptor_number(match["dev_fd"])
     if match["owner"] in ("self", "thread-self", str(os.getpid())):
-        return int(match["proc_fd"])
+        return _descriptor_number(match["proc_fd"])
     return None
 
 
@@ -278,9 +306,11 @@ def _check_own_descriptor(fd: int, path: Path) -> None:
     """Raise `OSError(EBADF)` naming *path* if descriptor *fd* cannot be written (#446).
 
     The one answer `check_writable` and the writer share, so they cannot
-    disagree. Not open: `fstat` says `EBADF`. A number too large to be a
-    descriptor at all makes `fstat` raise `OverflowError`, which no write seam
-    catches, so it is reported as the same `EBADF`. Open but not for writing (a
+    disagree. Not open: `fstat` says `EBADF`, and says it for
+    `_NO_DESCRIPTOR`, which stands for a digit run too long to be a number
+    (#450). A number that is short enough but too large for a C `int` makes
+    `fstat` raise `OverflowError`, which no write seam catches, so it is
+    reported as the same `EBADF`. Open but not for writing (a
     read-only file, a directory, the read end of a pipe): a `write` to it fails
     with `EBADF`, and the access mode says so without writing anything.
 

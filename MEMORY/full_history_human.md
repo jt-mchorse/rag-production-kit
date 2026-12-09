@@ -4109,3 +4109,32 @@ running on the Linux CI jobs, not by a local measurement. A program that reads
 a file through a handle and then writes through the same handle gets the new
 text at the handle's current position, not a replaced file; nothing in this
 repository does that. PR #449.
+
+## 2026-12-09 — Issue #450: a very long number after `/dev/fd/` crashed instead of being refused
+
+The change from #449 made the file-writing helper recognise a name such as
+`/dev/fd/7` as "the handle this program already has open as number 7". To get
+the number it converted the digits in the name with Python's `int()`. Python
+refuses to convert a string of more than 4300 digits and raises a
+`ValueError`, which none of the callers treat as a write failure. Measured
+before the change, on macOS with Python 3.12: `bench_streaming.py --n 2 --out
+/dev/fd/` followed by 4301 nines printed the table and then a traceback, exit
+status 1. With 4300 nines it printed the normal "failed to write" line, exit
+status 2. The pre-flight check raised the same `ValueError`.
+
+The helper now looks at the digits before converting them. Leading zeros are
+dropped, and if more than ten digits remain (the largest handle number a
+program can have is ten digits long) the name is treated as a handle that does
+not exist, without calling `int()` at all. Both the pre-flight check and the
+writer then report the same "bad file descriptor" error they already reported
+for the 4300-digit case. Measured after the change: the 4301-digit command
+prints the "failed to write" line and exits with status 2, with no traceback.
+
+Nine tests were added. With the helper put back to its old version six of
+them fail; the other three are controls for sizes the old version already
+handled. The full suite went from 4255 to 4264 passing, on Python 3.12 and
+3.11. The other places where a command-line value is converted to a number
+(`bench_reranker.py --k` and `--candidates`) were run with a 4301-digit value
+and already exit with status 2. Only macOS was available while writing this.
+The work was picked up from a draft left by an interrupted session on
+2026-12-08; the draft was kept as written after it was re-measured. PR #451.
