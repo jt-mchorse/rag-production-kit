@@ -216,6 +216,27 @@ def test_bench_streaming_out_dev_stdout_redirected_exits_0(tmp_path: Path) -> No
     assert sorted(p.name for p in tmp_path.iterdir()) == ["bench.out"]
 
 
+@pytest.mark.parametrize("digits", [4300, 4301])
+def test_bench_streaming_out_dev_fd_with_a_number_no_descriptor_has_exits_2(digits: int) -> None:
+    # The command from #450. With 4301 digits `int()` raised a `ValueError`
+    # that the script's `except OSError` did not catch: a traceback at exit 1,
+    # after the table had been printed. 4300 digits is the control, already the
+    # write-failure line at exit 2.
+    target = "/dev/fd/" + "9" * digits
+    proc = subprocess.run(
+        [sys.executable, "-m", "scripts.bench_streaming", "--n", "2", "--out", target],
+        cwd=str(_REPO_ROOT),
+        check=False,
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
+    assert proc.returncode == 2, proc.stderr[-2000:]
+    assert "Traceback" not in proc.stderr
+    assert proc.stderr.startswith(f"::error::failed to write {target}: [Errno {errno.EBADF}] ")
+    assert "Streaming pipeline benchmark" in proc.stdout
+
+
 # The child opens one descriptor of the named kind, then asks the pre-flight
 # and the writer about the path naming it, in that order, and writes what each
 # did as JSON to the file named by `sys.argv[3]` (not to stdout, which one of
@@ -257,6 +278,21 @@ elif kind == "socket":
     fd = ours.fileno()
 elif kind == "number_too_large_for_a_descriptor":
     target = "/dev/fd/99999999999999999999"
+elif kind == "number_one_past_a_c_int":
+    target = "/dev/fd/2147483648"
+elif kind == "dev_fd_number_of_4300_digits":
+    target = "/dev/fd/" + "9" * 4300
+elif kind == "dev_fd_number_of_4301_digits":
+    target = "/dev/fd/" + "9" * 4301
+elif kind == "proc_self_fd_number_of_4301_digits":
+    target = "/proc/self/fd/" + "9" * 4301
+elif kind == "proc_own_pid_task_fd_number_of_4301_digits":
+    target = f"/proc/{os.getpid()}/task/{'9' * 4301}/fd/{'9' * 4301}"
+elif kind == "dev_fd_number_of_100000_digits":
+    target = "/dev/fd/" + "1" * 100000
+elif kind == "write_only_file_named_with_4301_leading_zeros":
+    fd = os.open(regular, os.O_WRONLY)
+    target = "/dev/fd/" + "0" * 4301 + str(fd)
 else:
     raise SystemExit(f"unknown kind {kind}")
 if target is None:
@@ -293,6 +329,13 @@ report.write_text(json.dumps(outcome), encoding="utf-8")
         ("closed_stdout", False),
         ("pipe_read_end", False),
         ("number_too_large_for_a_descriptor", False),
+        ("number_one_past_a_c_int", False),
+        ("dev_fd_number_of_4300_digits", False),
+        ("dev_fd_number_of_4301_digits", False),
+        ("proc_self_fd_number_of_4301_digits", False),
+        ("proc_own_pid_task_fd_number_of_4301_digits", False),
+        ("dev_fd_number_of_100000_digits", False),
+        ("write_only_file_named_with_4301_leading_zeros", True),
     ],
 )
 def test_preflight_and_writer_agree_on_a_path_naming_an_own_descriptor(
@@ -309,6 +352,13 @@ def test_preflight_and_writer_agree_on_a_path_naming_an_own_descriptor(
     # A refusal is `EBADF` naming the path. For the number no descriptor can
     # have, that is instead of an `OverflowError`, which is not an `OSError`
     # and would pass every write seam as a traceback.
+    #
+    # A digit run of more than 4300 digits never reaches `int()`, which raises
+    # a `ValueError` there (#450): it is the same `EBADF`, for `/dev/fd/N`, for
+    # `/proc/self/fd/N` and for `/proc/<this pid>/task/N/fd/N`. The 4300-digit
+    # row and the one-past-a-C-int row are controls for the two sizes below it,
+    # which #446 already refused. Leading zeros are not part of the number, so
+    # 4301 of them in front of an open descriptor's number still name it.
     scratch = tmp_path / "scratch"
     scratch.mkdir()
     report = tmp_path / "report.json"
