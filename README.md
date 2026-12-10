@@ -61,17 +61,23 @@ is abbreviations: a fragment ending in one is merged into the next so its
 lone `[cite:...]` marker still counts. When an abbreviation *also* spells
 something that naturally **ends** a claim, merging unconditionally lets an
 uncited claim ride on the following sentence's marker — a false-accept, in
-the layer whose whole job is catching ungrounded text. Six refined subsets
+the layer whose whole job is catching ungrounded text. Eight refined subsets
 now exist for exactly that: numeric references (`No. 5` vs "the answer is
 no."), the unit/title collision (`5 ms.` vs `Ms. Chen`), times (`5 p.m.`),
-enumerations (`etc.`), attributions (`et al.`), and company suffixes
-(`Acme Inc.`, #190). The geo initialisms (`in the U.S.`) and `Main St.`
+enumerations (`etc.`), attributions (`et al.`), company suffixes
+(`Acme Inc.`, #190), name suffixes (`John Smith Jr.`, #452), and titles,
+whose lowercase spelling is an ordinary word (`Rev. Jackson` vs "the latest
+rev.", #452). The geo initialisms (`in the U.S.`) and `Main St.`
 have the same false-accept and are knowingly **not** closed: their
 attributive sense takes a capitalized continuation (`U.S. Federal Reserve`,
 `St. Peter`), so the discriminator that works for the others would trade one
 false-accept for a frequent false-refusal of correctly-grounded answers.
-That tradeoff is open as #191, and the current behaviour is pinned in a test
-so the gap is a recorded fact rather than an absence.
+That tradeoff was recorded in #191, which is closed with the current
+behaviour pinned in a test, so the gap is a recorded fact rather than an
+absence. A marker that directly follows one of these abbreviations belongs
+to the claim in front of it, so `The outage started at 5 p.m. [cite:doc-1].`
+is one cited sentence (#453); a new sentence after that marker still needs
+its own.
 
 **Streaming intermediate events** turn the pipeline into a typed event
 stream. `StreamingPipeline.run(query, k)` is a sync generator that

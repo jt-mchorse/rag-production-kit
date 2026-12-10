@@ -192,6 +192,12 @@ _ORDERED_MARKER = re.compile(rf"(?:{_LINE_BLANK}*>)*{_LINE_BLANK}*{_LINE_DIGITS}
 # vanishingly rare, and the cost of that rare over-merge (one claim riding on a
 # neighbour's citation) is far smaller than refusing every answer that says
 # "Dr." or "U.S.".
+#
+# That sentence is true of fewer entries than it was written for. Every entry
+# is either in one of the gated subsets below, each with the discriminator for
+# its own two senses, or is unconditional for a reason
+# `tests/test_citation_title_and_suffix_boundary.py` records entry by entry
+# (#452).
 _ABBREVIATIONS = frozenset(
     {
         # Titles
@@ -367,6 +373,41 @@ _ATTRIBUTION_ABBREVIATIONS = frozenset({"al"})
 # the gap is recorded rather than forgotten.
 _ORG_SUFFIX_ABBREVIATIONS = frozenset({"inc", "ltd", "llc", "corp", "co"})
 
+# The subset of `_ABBREVIATIONS` that spells a *name suffix* ("John Smith Jr.",
+# "Henry Ford Sr."). A suffix ends a name the way "Inc." ends a company, so a
+# claim that names a person very naturally ends in one ("The company was
+# founded by John Smith Jr."), and as an unconditional non-boundary it merged
+# into the next (cited) sentence and rode on ITS `[cite:...]` marker (#452) --
+# the false-accept #190 closed for the company suffixes, left open here
+# because these two sat under "Titles" and nobody re-checked that label. Told
+# apart the same way: a lowercase continuation ("John Smith Jr. founded ...")
+# is mid-clause (non-boundary), a capitalized/digit/empty follow-on is a real
+# boundary. False-refusing the rare capitalized continuation ("Martin Luther
+# King Jr. Day") is the safe direction (#126).
+#
+# "sr" has a second sense the others lack: the title "Sr." (Sister, Senor)
+# before a capitalized name ("signed by Sr. Maria"). The follow-on cannot
+# separate that from a boundary, but what PRECEDES can: the suffix follows a
+# capitalized name word ("Ford Sr."), the title does not ("by Sr. Maria", or
+# "Sr. Maria" opening a sentence). So a capitalized "Sr." that does not follow
+# a capitalized word keeps the title reading. See `_ends_with_abbreviation`.
+_NAME_SUFFIX_ABBREVIATIONS = frozenset({"jr", "sr"})
+
+# The subset of `_ABBREVIATIONS` that spells a *title before a name* ("Dr.
+# Smith", "Rev. Jackson", "Sen. Warren"). The comment on `_ABBREVIATIONS` calls
+# a sentence ending in one of these vanishingly rare, and for the capitalized
+# title it is. But "rev", "rep", "gen" and "prof" are also ordinary lowercase
+# words that end a claim ("This is the latest rev.", "Ask your sales rep.",
+# "The console is next gen."), and matching case-insensitively merged those
+# uncited claims into the next sentence too (#452). The two senses differ by
+# the token's own case, the discriminator #138 uses for "Ms." / "ms": a
+# capitalized token is the title (non-boundary, as before); a lowercase one is
+# the word, and is a non-boundary only when a lowercase letter follows, so a
+# lowercase "dr. smith" mid-clause still reads as one sentence. False-refusing
+# the rare lowercase word before a digit or a capital ("in rev. 3") is the safe
+# direction (#126). "ms" has its own gate above; "st" is #191's recorded gap.
+_TITLE_ABBREVIATIONS = frozenset({"dr", "mr", "mrs", "prof", "rev", "gen", "sen", "rep"})
+
 _HAS_DIGIT_RE = re.compile(r"\d")
 
 
@@ -509,6 +550,26 @@ def _as_finite_float(value: object) -> float | None:
         return math.inf if value > 0 else -math.inf
 
 
+# The run of `[cite:...]` markers a fragment opens with, blank characters
+# included. Behind an abbreviation's period these are the markers of the claim
+# in FRONT of them (#453): see the merge pass in `split_sentences`.
+_LEADING_MARKERS = re.compile(rf"[\s{_FORMAT}]*(?:{_MARKER}[\s{_FORMAT}]*)+")
+
+
+def _ends_in_abbreviation_token(fragment: str) -> bool:
+    """True if `fragment`'s last token is an `_ABBREVIATIONS` entry or a lone capital.
+
+    The tokens whose trailing period may be their own rather than the
+    sentence's, whatever `_ends_with_abbreviation` goes on to decide from the
+    context. `!`/`?` endings never qualify, as there.
+    """
+    tokens = fragment.split()
+    if not tokens or not tokens[-1].rstrip(FORMAT_CHARACTERS).endswith("."):
+        return False
+    last = tokens[-1].rstrip("." + FORMAT_CHARACTERS)
+    return last.lower() in _ABBREVIATIONS or (len(last) == 1 and last.isupper())
+
+
 def _ends_with_abbreviation(fragment: str, following: str = "") -> bool:
     """True if `fragment`'s last token is a known abbreviation or a single-letter
     initial — i.e. its trailing period is *not* a sentence boundary.
@@ -586,6 +647,31 @@ def _ends_with_abbreviation(fragment: str, following: str = "") -> bool:
             # filing ...") is a real boundary so an uncited entity claim ("The
             # vendor of record is Acme Inc.") can't ride on the next sentence's
             # citation (see `_ORG_SUFFIX_ABBREVIATIONS`, #190).
+            stripped = following.lstrip()
+            return bool(stripped) and stripped[0].islower()
+        if last.lower() in _NAME_SUFFIX_ABBREVIATIONS:
+            # Non-boundary when the continuation is mid-clause: a lowercase
+            # follow-on ("John Smith Jr. founded ..."). Otherwise a boundary, so
+            # an uncited claim that ends in a name ("... founded by John Smith
+            # Jr.") cannot ride on the next sentence's citation (#452). The one
+            # exception is the title sense of "Sr." ("signed by Sr. Maria"): a
+            # capitalized "Sr." that does not follow a capitalized name word
+            # (see `_NAME_SUFFIX_ABBREVIATIONS`).
+            stripped = following.lstrip()
+            if stripped and stripped[0].islower():
+                return True
+            if last.lower() == "sr" and last[:1].isupper():
+                prev = tokens[-2] if len(tokens) >= 2 else ""
+                return not prev[:1].isupper()
+            return False
+        if last.lower() in _TITLE_ABBREVIATIONS:
+            # The capitalized token is the title before a name ("Dr. Smith"):
+            # a non-boundary, as it always was. A lowercase token is the word
+            # sense ("the latest rev.", "your sales rep."), a non-boundary only
+            # when the continuation is mid-clause (see `_TITLE_ABBREVIATIONS`,
+            # #452).
+            if last[:1].isupper():
+                return True
             stripped = following.lstrip()
             return bool(stripped) and stripped[0].islower()
         return True
@@ -701,7 +787,29 @@ def split_sentences(text: str) -> list[str]:
     merged: list[str] = []
     for i, part in enumerate(parts):
         structural = i > 0 and any(cuts[i - 1][0] <= pos < cuts[i - 1][1] for pos in breaks)
-        if merged and not structural and _ends_with_abbreviation(merged[-1], following=part):
+        if not merged or structural:
+            merged.append(part)
+            continue
+        # A marker straight after an abbreviation's period is the marker of the
+        # claim in front of it: "... at 5 p.m. [cite:doc-1]." is what "end
+        # every sentence with a marker" produces there. Every gate in
+        # `_ends_with_abbreviation` read the `[` as a boundary, cut the claim
+        # from its own marker, and refused a fully cited answer (#453). So the
+        # marker run stays with the claim, and the gate is asked about what
+        # comes AFTER it: nothing or a lowercase continuation is the same
+        # sentence, anything else starts the next one, which needs a marker of
+        # its own.
+        markers = _LEADING_MARKERS.match(part)
+        if markers is not None and _ends_in_abbreviation_token(merged[-1]):
+            rest = part[markers.end() :]
+            if any(ch.isalnum() for ch in rest) and not _ends_with_abbreviation(
+                merged[-1], following=rest
+            ):
+                merged[-1] = f"{merged[-1]} {markers.group().strip()}"
+                merged.append(rest)
+            else:
+                merged[-1] = f"{merged[-1]} {part}"
+        elif _ends_with_abbreviation(merged[-1], following=part):
             merged[-1] = f"{merged[-1]} {part}"
         else:
             merged.append(part)
