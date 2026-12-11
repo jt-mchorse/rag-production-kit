@@ -4710,3 +4710,28 @@ context_for_next_session:
   - "run_eval_int_of_a_comment_id_SITS_UNDER_except_OSError_ValueError_so_it_was_not_a_neighbour"
 followups: []
 ---
+
+---
+session: 2026-12-10T08:54Z
+issue: 452
+branch: session/2026-12-10-0844-issue-452
+focus: JR_SR_AND_LOWERCASE_TITLE_WORDS_HAD_NO_DISCRIMINATOR_SO_AN_UNCITED_CLAIM_RODE_THE_NEXT_MARKER_452_AND_A_MARKER_AFTER_ANY_GATED_ABBREVIATION_WAS_CUT_FROM_ITS_CLAIM_SO_A_CITED_ANSWER_WAS_REFUSED_453
+phase: shipped
+delta:
+  files_changed: 4
+  tests_added: 88
+  suite: "4352 passed, 7 skipped, 26 deselected (-m 'not pg') on py3.11.14 and py3.12.12, re-run after the commit; main 3d3c98c is 4264 passed; ruff check + format clean"
+decisions_made: []
+measured: "main 3d3c98c py3.11.14 through enforce_citations with one retrieved chunk. 452: 'The company was founded by John Smith Jr.' / 'The chairman is Henry Ford Sr.' / 'This is the latest rev.' each followed by a cited sentence were accepted, now refused; the Acme Inc. and et al. controls were already refused. 453: 'The outage started at 5 p.m. [cite:doc-1].', the etc., et al., Acme Inc., 5 ms and vitamin C forms were refused (split into claim and bare marker), now accepted; '... 5 p.m. [cite:doc-1] The cause is unknown.' stays refused. Revert probe (generator.py from origin/main, pycache cleared): marker file 18 red 16 green; title/suffix file is a collection error against main, and with the two new subset names stubbed empty it is 22 red 32 green. python -m evals.run_eval changes only run_id, started_at and git_sha. PR #454 closes both issues."
+context_for_next_session:
+  - "TWO_NEW_GATED_SUBSETS__NAME_SUFFIX_ABBREVIATIONS_jr_sr_lowercase_follow_on_like_190_AND__TITLE_ABBREVIATIONS_capitalized_is_the_title_lowercase_is_the_word_like_138"
+  - "Sr_KEEPS_ITS_TITLE_SENSE_WHEN_CAPITALIZED_AND_NOT_AFTER_A_CAPITALIZED_WORD_by_Sr_Maria_is_one_sentence_Henry_Ford_Sr_is_a_boundary"
+  - "THE_MARKER_RULE_LIVES_IN_THE_MERGE_PASS_OF_split_sentences_NOT_IN__ends_with_abbreviation_the_marker_run_stays_with_the_claim_and_the_gate_is_asked_about_the_text_AFTER_it"
+  - "PUTTING_THE_MARKER_RULE_INSIDE_THE_GATE_WAS_TRIED_FIRST_AND_WAS_WRONG_it_accepted_5_p_m_cite_The_cause_is_unknown_with_the_second_sentence_uncited"
+  - "test_every_abbreviation_is_gated_or_listed_as_unconditional_FORCES_A_NEW__ABBREVIATIONS_ENTRY_TO_PICK_A_SUBSET_OR_A_WRITTEN_REASON"
+  - "ACCEPTED_COSTS_PINNED_King_Jr_Day_Connick_Jr_Trio_rev_3_next_gen_PlayStation_are_now_refused"
+  - "NO_DECISION_ENTRY_the_seven_earlier_abbreviation_gates_did_not_log_one_either_the_rule_is_in_the_code_comments_and_the_tests"
+  - "NOT_DONE_st_and_the_geo_initialisms_191_and_a_plain_sentence_with_the_marker_after_its_period_and_a_space"
+  - "HUNT_CANDIDATES_NOT_FILED_the_rewriter_then_split_cuts_at_an_abbreviation_What_did_the_U_S_then_decide_and_Compare_and_contrast_X_with_Y_gives_What_is_and_contrast_X"
+followups: ["#453"]
+---

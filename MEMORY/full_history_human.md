@@ -4138,3 +4138,19 @@ handled. The full suite went from 4255 to 4264 passing, on Python 3.12 and
 and already exit with status 2. Only macOS was available while writing this.
 The work was picked up from a draft left by an interrupted session on
 2026-12-08; the draft was kept as written after it was re-measured. PR #451.
+
+## 2026-12-10 — Issues #452 and #453: two abbreviation gaps in citation enforcement
+**Duration:** ~35 min · **Branch:** session/2026-12-10-0844-issue-452
+
+- #452, a false accept. An uncited claim ending in `Jr.` or `Sr.`, or in a lowercase word that is also a title abbreviation (`rev.`, `rep.`, `gen.`, `prof.`), was merged into the next sentence and passed on that sentence's citation marker. Name suffixes now follow the rule company suffixes got in #190 (one sentence only when a lowercase word follows), and titles count as titles only when capitalized. `Sr.` before a name (`Sr. Maria`) is still read as a title.
+- #453, a false refusal, found while testing the first fix. A fully cited sentence such as `The outage started at 5 p.m. [cite:doc-1].` was refused, because the splitter cut the claim from the marker that followed the abbreviation's period. This is the form the system prompt asks for, and it affected every gated abbreviation (`p.m.`, `etc.`, `et al.`, `Inc.`, `ms`, a lone capital). The marker now stays with the claim in front of it. A new sentence after the marker still needs its own marker.
+- My first version of the #453 fix put the rule inside the abbreviation check, and it wrongly accepted `… 5 p.m. [cite:doc-1] The cause is unknown.` with the second sentence uncited. The rule moved to the merge pass, which checks the text after the marker.
+- 88 new test cases in two files. One test now requires every abbreviation in the list to be either gated or listed with a reason for being unconditional. The suite went from 4264 to 4352 passed on Python 3.11 and 3.12. The published eval scores do not change.
+- Four correctly cited shapes are now refused and are pinned as a known cost: `Martin Luther King Jr. Day`, `The Harry Connick Jr. Trio`, `rev. 3`, and `next gen. PlayStation`.
+- The README paragraph on citation enforcement lists the two new subsets and no longer says #191 is open (it was closed in August with the behaviour pinned).
+
+**Why this work, this session:** every open issue in this repo was waiting on a maintainer decision, so the session hunted for new defects; #452 came from that hunt and was reproduced by hand before filing.
+
+**Open questions / blockers:** none. `St.` and the geo initialisms keep the gap recorded in #191. Two smaller rewriter findings from the same hunt were not filed: the "Then" split cuts a sentence at an abbreviation (`What did the U.S. then decide …`), and `Compare and contrast X with Y` produces the sub-query `What is and contrast X?`.
+
+**Next session:** none queued. PR #454.
