@@ -799,11 +799,21 @@ def split_sentences(text: str) -> list[str]:
         # comes AFTER it: nothing or a lowercase continuation is the same
         # sentence, anything else starts the next one, which needs a marker of
         # its own.
+        #
+        # "A lowercase continuation" is checked here as well as by the gate,
+        # because the gate alone does not say it (#455). The numeric-reference
+        # gate answers "same sentence" for a digit, its `No. 5` sense, and the
+        # ungated entries (`U.S.`, `St.`, a capitalized `Dr.`) answer it for
+        # anything. Neither reading survives a marker in between: nobody
+        # writes `No. [cite:x] 5` or `U.S. [cite:x] Federal Reserve`, so
+        # `... is no. [cite:x] 3 replicas were lost.` carried an uncited
+        # sentence through. Both must agree; a lowercase letter the gate
+        # still calls a boundary (`5 ms. [cite:x] the cause ...`) stays one.
         markers = _LEADING_MARKERS.match(part)
         if markers is not None and _ends_in_abbreviation_token(merged[-1]):
             rest = part[markers.end() :]
-            if any(ch.isalnum() for ch in rest) and not _ends_with_abbreviation(
-                merged[-1], following=rest
+            if any(ch.isalnum() for ch in rest) and not (
+                rest[0].islower() and _ends_with_abbreviation(merged[-1], following=rest)
             ):
                 merged[-1] = f"{merged[-1]} {markers.group().strip()}"
                 merged.append(rest)

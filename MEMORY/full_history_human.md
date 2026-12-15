@@ -4154,3 +4154,19 @@ The work was picked up from a draft left by an interrupted session on
 **Open questions / blockers:** none. `St.` and the geo initialisms keep the gap recorded in #191. Two smaller rewriter findings from the same hunt were not filed: the "Then" split cuts a sentence at an abbreviation (`What did the U.S. then decide …`), and `Compare and contrast X with Y` produces the sub-query `What is and contrast X?`.
 
 **Next session:** none queued. PR #454.
+
+## 2026-12-14 — Issue #455: an uncited sentence after `no.` / `fig.` / `vol.` and a marker was accepted
+**Duration:** ~25 min (resumed from an interrupted 2026-12-11 session) · **Branch:** session/2026-12-11-0822-issue-455
+
+- A regression from #454. `The answer is no. [cite:doc-1] 3 replicas were lost.` was accepted although the second sentence has no marker. #454 kept a marker that follows an abbreviation with the claim in front of it, and then asked the abbreviation check about the text after the marker. For `no.`, `fig.`, `vol.`, `eq.` and `pp.` that check reads a following digit as "same sentence" (the `No. 5` sense), which cannot apply across a marker.
+- The fix is one condition in the merge pass of `split_sentences`: text after the marker joins the cited claim only when it starts with a lowercase letter and the abbreviation check agrees. Anything else starts a new sentence, which needs its own marker. This is the rule the README and the code comment already stated.
+- The same rule closes an older case of the same shape that the issue listed as optional: `The office is in the U.S. [cite:doc-1] The cause is unknown.` (also `St.`, `e.g.`, a capitalized `Dr.`) was accepted before and after #454 and is now refused. No existing test changed. The gap recorded in #191, where no marker sits between the two sentences, is not touched and is pinned as a control.
+- 37 new test cases in one file: 8 for the regression, 6 for the ungated abbreviations, 20 controls whose verdict is the same before and after, and 3 on the exact split. Against the unfixed source 16 fail and the 21 controls pass. The suite went from 4352 to 4389 passed on Python 3.11 and 3.12.
+- A comparison of 720 inputs (24 claims by 30 endings) across the commit before #454, main, and the fix found no input that main refuses and the fix accepts. The 163 inputs that main accepts and the fix refuses all have uncited text after the marker that does not start with a lowercase letter.
+- One cost to know about: for the ungated abbreviations, text after the marker that starts with punctuation (`… in the U.S. [cite:doc-1], which …`) is now refused when it has no marker of its own. The gated abbreviations already behaved this way.
+
+**Why this work, this session:** #455 was filed by the 2026-12-11 hunt over #454 and its first session was interrupted after the plan was posted; this session re-ran the reproduction, reviewed the uncommitted change, and finished it.
+
+**Open questions / blockers:** none. A lowercase uncited continuation after the marker (`… in the U.S. [cite:doc-1] and the lab is in Canada.`) is still one sentence; that is the rule #453 chose.
+
+**Next session:** none queued. The pull request is linked from issue #455.

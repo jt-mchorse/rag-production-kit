@@ -4735,3 +4735,24 @@ context_for_next_session:
   - "HUNT_CANDIDATES_NOT_FILED_the_rewriter_then_split_cuts_at_an_abbreviation_What_did_the_U_S_then_decide_and_Compare_and_contrast_X_with_Y_gives_What_is_and_contrast_X"
 followups: ["#453"]
 ---
+
+---
+session: 2026-12-14T08:23Z
+issue: 455
+branch: session/2026-12-11-0822-issue-455
+focus: AFTER_AN_ABBREVIATIONS_MARKER_ONLY_NOTHING_OR_A_LOWERCASE_CONTINUATION_IS_THE_SAME_SENTENCE_SO_A_DIGIT_INITIAL_UNCITED_SENTENCE_AFTER_NO_FIG_VOL_EQ_PP_PLUS_MARKER_IS_REFUSED_AGAIN
+phase: shipped
+delta:
+  files_changed: 2
+  tests_added: 37
+  suite: "4389 passed, 7 skipped, 26 deselected (-m 'not pg') on py3.11.14 and py3.12.12, run after the code commit, macOS; main 52db77e is 4352 passed; ruff check + format clean"
+decisions_made: []
+measured: "enforce_citations with one retrieved chunk, py3.11.14. 'The answer is no. [cite:doc-1] 3 replicas were lost.', '... the latest fig. [cite:doc-1] 40% of users churned.' and '... the second vol. [cite:doc-1] 12 customers were affected.' are refused on 3d3c98c, accepted on main 52db77e, refused after the fix. 'The office is in the U.S. [cite:doc-1] The cause is unknown.' and the Main St. form are accepted on 3d3c98c and on main, refused after the fix. Differential of 24 claims x 30 tails (720 inputs) over 3d3c98c, main and the fix: main-refuse to fix-accept is 0; main-accept to fix-refuse is 163 (3 digit-initial rows for no, vol, fig and 20 rows each for the 8 ungated claims U.S., St., e.g., vs., Ms., Rev., Dr., Dr. J.), every one an uncited sentence or fragment after the marker that does not start with a lowercase letter; 3d3c98c-refuse to fix-accept is 65, of which 60 are cited or bare-marker tails and 5 are the lowercase continuation 453 chose. Revert probe (generator.py from origin/main, pycache cleared, the new file = 37 tests): 16 red, 21 green; the 21 green are the 20 control rows and the lowercase-continuation split control, all written to hold on main. Linux was not available locally. Resumed from the interrupted 2026-12-11 draft: its generator.py change was kept as written after re-running the repro and the differential; the tests are new. PR number is in the close comment on the issue."
+context_for_next_session:
+  - "THE_MERGE_PASS_NOW_REQUIRES_rest_0_islower_AND_THE_GATE_TO_JOIN_TEXT_AFTER_A_MARKER_RUN_the_gate_alone_said_same_sentence_for_a_digit_after_no_fig_vol_eq_pp_and_for_anything_after_an_ungated_entry"
+  - "NO_MARKER_BETWEEN_IS_UNCHANGED_fig_3_no_5_U_S_Federal_Reserve_St_Peter_Dr_Smith_and_the_191_gap_The_office_is_in_the_U_S_The_cause_was_a_deploy_cite_is_still_accepted"
+  - "NEW_REFUSALS_ACCEPTED_AS_THE_STATED_RULE_text_after_the_marker_that_starts_with_punctuation_or_a_capital_e_g_U_S_cite_comma_which_or_Dr_cite_Smith_was_accepted_for_ungated_entries_and_is_now_refused_as_it_already_was_for_gated_ones"
+  - "A_LOWERCASE_UNCITED_CONTINUATION_AFTER_THE_MARKER_IS_STILL_ACCEPTED_U_S_cite_and_the_lab_is_in_Canada_that_is_the_453_rule_not_a_gap_this_issue_asked_to_close"
+  - "pyproject_addopts_ALREADY_HAS_q_SO_AN_EXTRA_q_ON_THE_COMMAND_LINE_HIDES_THE_PASSED_COUNT_LINE_read_the_exit_code_or_drop_the_flag"
+followups: []
+---
