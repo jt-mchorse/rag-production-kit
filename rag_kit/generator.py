@@ -812,8 +812,20 @@ def split_sentences(text: str) -> list[str]:
         markers = _LEADING_MARKERS.match(part)
         if markers is not None and _ends_in_abbreviation_token(merged[-1]):
             rest = part[markers.end() :]
+            # The continuation is read from the first letter or digit, not
+            # the first character (#457): `U.S. [cite:x], and the lab ...`,
+            # `(in the U.S. [cite:x]) is closed` and `e.g. [cite:x], to cut
+            # ...` continue the cited sentence behind a comma, bracket or
+            # quote, and #456's `rest[0].islower()` read that punctuation as
+            # the start of an uncited sentence. A terminator in that
+            # punctuation is still a boundary, and so is a digit or capital
+            # behind it (`no. [cite:x] (3 replicas were lost.)`).
+            lead = next((n for n, ch in enumerate(rest) if ch.isalnum()), len(rest))
+            core = rest[lead:]
             if any(ch.isalnum() for ch in rest) and not (
-                rest[0].islower() and _ends_with_abbreviation(merged[-1], following=rest)
+                core[0].islower()
+                and not any(ch in _TERMINATORS for ch in rest[:lead])
+                and _ends_with_abbreviation(merged[-1], following=core)
             ):
                 merged[-1] = f"{merged[-1]} {markers.group().strip()}"
                 merged.append(rest)
