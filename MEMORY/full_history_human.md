@@ -3791,20 +3791,6 @@ uncited it adds a citation at every place the splitter can cut. Plain prose
 answers are unchanged byte for byte, and a seeded fuzz of 3,000 random markdown
 chunks now gets no refusals.
 
-
-## 2026-10-27 - Issue #405: recognize contracted multi-question queries
-**Contributor:** jsdhwfmax · **Branch:** session/2026-10-27-issue-405
-
-- Normalize straight/curly question contractions for classification while retaining the original sub-query wording. Restrict positive suffixes to WH roots so possessive names such as Will's do not become questions; handle can't/won't and the issue's missing auxiliary/WH prefixes.
-- Added25 public rewriter cases;247 related tests pass. A production-source revert turns15 cases red; four possessive controls also rejected the initial over-broad implementation. Whole-tree Ruff and wheel build pass. Existing18-chunk/8-query benchmark outputs are unchanged at k1..6, so no published result was regenerated.
-- Full Windows collection is blocked by an existing filename-encoding fixture. All19 supplemental runtime failures reproduce with original production source. A separate first-run checkout-guard error came from editing README during tests; validation is now sequenced to avoid that interference.
-
-**Why this work:** common contracted questions were silently excluded from the deterministic multi-hop path.
-
-**Open checks:** keep the external contribution as a draft pending required hosted Linux checks; Postgres, eval-extra and Next.js results are not claimed. The owner's internal session identity and public issue-comment steps were adapted to the actual contributor and the user's PR-only communication authorization.
-
-**Next session:** inspect current-head hosted results and actionable review feedback without rerunning unchanged local proof.
-
 ## 2026-10-27 — Correctness no longer scores words inside citation markers (#404)
 
 The correctness eval is a stand-in for an LLM judge. It counts how many of the
@@ -3936,18 +3922,6 @@ characters differently from Python. A shared table of test rows is checked
 against both versions, so they can't drift apart without a test failing.
 PR #429.
 
-## 2026-10-30 — Issue #405: Integrate upstream into draft PR #407
-**Duration:** ~5 min · **Branch:** session/2026-10-27-issue-405
-
-- Resolved the two session-history conflicts by preserving both branches' entries. Upstream blank/non-string safeguards and the original contraction fix remain intact.
-- 610 related cases, whole-tree Ruff and format checks passed. The unchanged fixed benchmark at k=1..6 retains the same decomposition, rankings and recall metrics.
-
-**Why this work, this session:** Upstream updates made the existing contribution conflict; this resumes the same contribution rather than adding another PR.
-
-**Open questions / blockers:** Required hosted checks remain pending; prior Windows collection and runtime baseline limits are still disclosed. No full-suite success is claimed.
-
-**Next session:** Inspect exact-head CI and maintainer feedback. Codex assisted; no separate public comments or automatic merge were made.
-
 ## 2026-10-30 — The template rewriter never keeps a zero-width step (#427)
 
 The blank-query fix in #425 made a rewrite refuse a blank sub-query, but the
@@ -4014,18 +3988,6 @@ the write failed partway, after the first two files had already been
 overwritten. The check now refuses a directory, and it confirms the folder the
 file really lives in (after following links) can be written to. Ordinary files
 behave as before. PR #438.
-
-## 2026-10-31 — Issue #405: Integrate upstream into draft PR #407
-**Duration:** ~5 min · **Branch:** session/2026-10-27-issue-405
-
-- Resolved the two session-history conflicts by preserving both branches' entries. Upstream blank/non-string safeguards and the original contraction fix remain intact.
-- 1284 related cases, whole-tree Ruff and format checks passed. The unchanged fixed benchmark at k=1..6 retains the same decomposition, rankings and recall metrics.
-
-**Why this work, this session:** Upstream updates made the existing contribution conflict; this resumes the same contribution rather than adding another PR.
-
-**Open questions / blockers:** Required hosted checks remain pending; prior Windows collection and runtime baseline limits are still disclosed. No full-suite success is claimed.
-
-**Next session:** Inspect exact-head CI and maintainer feedback. Codex assisted; no separate public comments or automatic merge were made.
 
 ## 2026-12-01 — The Next.js demo's lockfile no longer pins packages with a critical advisory (#440)
 
@@ -4116,14 +4078,95 @@ it was kept as written after the check against the old code and the full
 suite were run again. Not changed: `Compare A and ?` still produces
 `What is ?` as one of its two sub-queries. PR #448.
 
-## 2026-12-07 — Issue #405: Integrate current upstream into draft PR #407
-**Branch:** session/2026-10-27-issue-405
+## 2026-12-07 — Writing a result to /dev/stdout comes after what the program already printed (#446)
 
-- Preserved the contribution and upstream punctuation-only step handling. Both session histories keep the existing branch entries and all upstream additions.
-- 1,352 related tests passed on Windows/Python 3.12. Ruff, formatting and the fixed benchmark comparison passed.
+The benchmark script prints a table and then writes its JSON result to the
+file named by `--out`. With `--out /dev/stdout` and the output sent to a file
+or a pipe, the JSON arrived first and the table after it. The table was still
+waiting in Python's output buffer when the write helper opened `/dev/stdout`
+as a separate file and wrote through that; the table was only sent when the
+program exited. Measured before the change: the JSON started on line 1 and the
+table heading was on line 23.
 
-**Why this work, this session:** Upstream changes produced conflicts on the existing contribution.
+The helper now recognises a name that stands for something this same program
+already has open (`/dev/stdout`, `/dev/stderr`, `/dev/fd/N` and the `/proc`
+equivalents on Linux, or a link to one). For those it first sends out anything
+Python is still holding for standard output and standard error, and then
+writes to a copy of the already-open handle instead of opening the name again.
+The text therefore lands where the program's output already is: after the
+table, and after the earlier lines of a file opened with `>>`. Measured after
+the change: table heading on line 1, JSON from line 9, for a file, an appended
+file and a pipe. The pre-flight check asks the same question the writer asks,
+so it refuses exactly the handles the writer cannot write to (closed,
+read-only, a directory, the reading end of a pipe).
 
-**Open questions / blockers:** Hosted checks and maintainer review are still pending. The prior head's two failed workflow records ran zero jobs.
+Seventeen tests were added, twelve of them in a new file that checks the order
+of the output. With the helper put back to its old version, fifteen of the
+thirty-seven tests in the two descriptor test files fail. Only macOS was
+available while writing this; the Linux behaviour described in the issue (the
+file being cut short when the name is opened again) is covered by the tests
+running on the Linux CI jobs, not by a local measurement. A program that reads
+a file through a handle and then writes through the same handle gets the new
+text at the handle's current position, not a replaced file; nothing in this
+repository does that. PR #449.
 
-**Next session:** Check exact-head CI and maintainer feedback. Codex assisted with this integration.
+## 2026-12-09 — Issue #450: a very long number after `/dev/fd/` crashed instead of being refused
+
+The change from #449 made the file-writing helper recognise a name such as
+`/dev/fd/7` as "the handle this program already has open as number 7". To get
+the number it converted the digits in the name with Python's `int()`. Python
+refuses to convert a string of more than 4300 digits and raises a
+`ValueError`, which none of the callers treat as a write failure. Measured
+before the change, on macOS with Python 3.12: `bench_streaming.py --n 2 --out
+/dev/fd/` followed by 4301 nines printed the table and then a traceback, exit
+status 1. With 4300 nines it printed the normal "failed to write" line, exit
+status 2. The pre-flight check raised the same `ValueError`.
+
+The helper now looks at the digits before converting them. Leading zeros are
+dropped, and if more than ten digits remain (the largest handle number a
+program can have is ten digits long) the name is treated as a handle that does
+not exist, without calling `int()` at all. Both the pre-flight check and the
+writer then report the same "bad file descriptor" error they already reported
+for the 4300-digit case. Measured after the change: the 4301-digit command
+prints the "failed to write" line and exits with status 2, with no traceback.
+
+Nine tests were added. With the helper put back to its old version six of
+them fail; the other three are controls for sizes the old version already
+handled. The full suite went from 4255 to 4264 passing, on Python 3.12 and
+3.11. The other places where a command-line value is converted to a number
+(`bench_reranker.py --k` and `--candidates`) were run with a 4301-digit value
+and already exit with status 2. Only macOS was available while writing this.
+The work was picked up from a draft left by an interrupted session on
+2026-12-08; the draft was kept as written after it was re-measured. PR #451.
+
+## 2026-12-10 — Issues #452 and #453: two abbreviation gaps in citation enforcement
+**Duration:** ~35 min · **Branch:** session/2026-12-10-0844-issue-452
+
+- #452, a false accept. An uncited claim ending in `Jr.` or `Sr.`, or in a lowercase word that is also a title abbreviation (`rev.`, `rep.`, `gen.`, `prof.`), was merged into the next sentence and passed on that sentence's citation marker. Name suffixes now follow the rule company suffixes got in #190 (one sentence only when a lowercase word follows), and titles count as titles only when capitalized. `Sr.` before a name (`Sr. Maria`) is still read as a title.
+- #453, a false refusal, found while testing the first fix. A fully cited sentence such as `The outage started at 5 p.m. [cite:doc-1].` was refused, because the splitter cut the claim from the marker that followed the abbreviation's period. This is the form the system prompt asks for, and it affected every gated abbreviation (`p.m.`, `etc.`, `et al.`, `Inc.`, `ms`, a lone capital). The marker now stays with the claim in front of it. A new sentence after the marker still needs its own marker.
+- My first version of the #453 fix put the rule inside the abbreviation check, and it wrongly accepted `… 5 p.m. [cite:doc-1] The cause is unknown.` with the second sentence uncited. The rule moved to the merge pass, which checks the text after the marker.
+- 88 new test cases in two files. One test now requires every abbreviation in the list to be either gated or listed with a reason for being unconditional. The suite went from 4264 to 4352 passed on Python 3.11 and 3.12. The published eval scores do not change.
+- Four correctly cited shapes are now refused and are pinned as a known cost: `Martin Luther King Jr. Day`, `The Harry Connick Jr. Trio`, `rev. 3`, and `next gen. PlayStation`.
+- The README paragraph on citation enforcement lists the two new subsets and no longer says #191 is open (it was closed in August with the behaviour pinned).
+
+**Why this work, this session:** every open issue in this repo was waiting on a maintainer decision, so the session hunted for new defects; #452 came from that hunt and was reproduced by hand before filing.
+
+**Open questions / blockers:** none. `St.` and the geo initialisms keep the gap recorded in #191. Two smaller rewriter findings from the same hunt were not filed: the "Then" split cuts a sentence at an abbreviation (`What did the U.S. then decide …`), and `Compare and contrast X with Y` produces the sub-query `What is and contrast X?`.
+
+**Next session:** none queued. PR #454.
+
+## 2026-12-14 — Issue #455: an uncited sentence after `no.` / `fig.` / `vol.` and a marker was accepted
+**Duration:** ~25 min (resumed from an interrupted 2026-12-11 session) · **Branch:** session/2026-12-11-0822-issue-455
+
+- A regression from #454. `The answer is no. [cite:doc-1] 3 replicas were lost.` was accepted although the second sentence has no marker. #454 kept a marker that follows an abbreviation with the claim in front of it, and then asked the abbreviation check about the text after the marker. For `no.`, `fig.`, `vol.`, `eq.` and `pp.` that check reads a following digit as "same sentence" (the `No. 5` sense), which cannot apply across a marker.
+- The fix is one condition in the merge pass of `split_sentences`: text after the marker joins the cited claim only when it starts with a lowercase letter and the abbreviation check agrees. Anything else starts a new sentence, which needs its own marker. This is the rule the README and the code comment already stated.
+- The same rule closes an older case of the same shape that the issue listed as optional: `The office is in the U.S. [cite:doc-1] The cause is unknown.` (also `St.`, `e.g.`, a capitalized `Dr.`) was accepted before and after #454 and is now refused. No existing test changed. The gap recorded in #191, where no marker sits between the two sentences, is not touched and is pinned as a control.
+- 37 new test cases in one file: 8 for the regression, 6 for the ungated abbreviations, 20 controls whose verdict is the same before and after, and 3 on the exact split. Against the unfixed source 16 fail and the 21 controls pass. The suite went from 4352 to 4389 passed on Python 3.11 and 3.12.
+- A comparison of 720 inputs (24 claims by 30 endings) across the commit before #454, main, and the fix found no input that main refuses and the fix accepts. The 163 inputs that main accepts and the fix refuses all have uncited text after the marker that does not start with a lowercase letter.
+- One cost to know about: for the ungated abbreviations, text after the marker that starts with punctuation (`… in the U.S. [cite:doc-1], which …`) is now refused when it has no marker of its own. The gated abbreviations already behaved this way.
+
+**Why this work, this session:** #455 was filed by the 2026-12-11 hunt over #454 and its first session was interrupted after the plan was posted; this session re-ran the reproduction, reviewed the uncommitted change, and finished it.
+
+**Open questions / blockers:** none. A lowercase uncited continuation after the marker (`… in the U.S. [cite:doc-1] and the lab is in Canada.`) is still one sentence; that is the rule #453 chose.
+
+**Next session:** none queued. The pull request is linked from issue #455.

@@ -4309,29 +4309,6 @@ context_for_next_session:
 followups: []
 ---
 
-
----
-session: 2026-10-27T05:22Z
-issue: 405
-branch: session/2026-10-27-issue-405
-contributor: jsdhwfmax
-focus: recognize_question_contractions_without_rewriting_sub_queries
-phase: external_draft_prepared
-delta:
-  code_and_test_files_changed: 3
-  tests_added: 25
-  related_suite: "247 passed across all 10 rewriter/retriever/benchmark test modules on Windows, Python3.12"
-  verification: "Initial pristine-source regression:15failed6passed. Review caught possessive Will/Can false-splits:4failed6passed; restrict positive contraction suffixes to WH roots. Complete production revert:15failed10passed. Whole-tree Ruff check/format and wheel build passed."
-  benchmarks: "Existing bench_rewriter18chunks/8questions rerun at k1..6; all query-level outputs/rankings/recalls unchanged. Published README numbers retained."
-context_for_next_session:
-  - "Only the classifier's first word is normalized; original sub-query text/case/apostrophe are preserved. Negative can't/won't map to can/will."
-  - "Windows canonical full collection fails on an unchanged non-UTF8-filename fixture. Supplemental continuation exposed19runtime failures also reproduced with original production source. An initial README checkout-guard error was contributor concurrent-edit interference, not an upstream baseline defect."
-  - "Do not claim whole-suite Windows/Linux, Postgres integration, eval extra or Next.js success; draft awaits hosted required checks. No skips/fixtures/configuration were weakened."
-  - "External contributor retained jsdhwfmax identity. User-authorized communication is PR submission/body/code only; owner-Cowork issue plan/close comments were recorded privately/in PR description instead. No automatic merge requested."
-decisions_made: []
-followups: []
----
-
 ---
 session: 2026-10-27T07:17Z
 issue: 404
@@ -4523,27 +4500,6 @@ followups: []
 ---
 
 ---
-session: 2026-10-30T05:10Z
-duration_min: 5
-issue: 405
-branch: session/2026-10-27-issue-405
-focus: integrate_upstream_for_existing_contraction_fix_pr407
-phase: draft_updated
-
-delta:
-  files_changed: 2
-  tests_added: 0
-  validation: "610 related rewriter/retriever/blank/type-boundary cases passed; whole-tree Ruff check and format check passed; fixed benchmark k=1..6 outputs/rankings/metrics unchanged from Oct27."
-context_for_next_session:
-  - "Merged upstream 8ef52f0 normally into existing PR407; only conflicts were the two append-only session histories. Both sides' existing entries are preserved without edits."
-  - "Original contraction source additions, README wording and 25-case regression file remain intact; upstream blank/non-string guards and all other upstream changes are preserved."
-  - "Historical Windows collection/19 runtime baseline evidence is reused, not a new full-suite run or hosted pass. Keep draft pending current-head Linux, Postgres, Next.js and eval checks."
-  - "No public issue/comment, automatic merge, legal signature, dependency workaround or forced push. Codex assisted; external contributor remains jsdhwfmax."
-decisions_made: []
-followups: []
----
-
----
 session: 2026-10-30T07:20Z
 issue: 427
 branch: session/2026-10-29-0807-issue-427
@@ -4637,27 +4593,6 @@ followups: []
 ---
 
 ---
-session: 2026-10-31T05:09Z
-duration_min: 5
-issue: 405
-branch: session/2026-10-27-issue-405
-focus: integrate_upstream_for_existing_contraction_fix_pr407
-phase: draft_updated
-
-delta:
-  files_changed: 2
-  tests_added: 0
-  validation: "1284 related rewriter/retriever/blank/type-boundary cases passed; whole-tree Ruff check and format check passed; fixed benchmark k=1..6 outputs/rankings/metrics unchanged from Oct27."
-context_for_next_session:
-  - "Merged upstream f67a1b7 normally into existing PR407; only conflicts were the two append-only session histories. Both sides' existing entries are preserved without edits."
-  - "Original contraction source additions, README wording and 25-case regression file remain intact; upstream blank/non-string guards and all other upstream changes are preserved."
-  - "Historical Windows collection/19 runtime baseline evidence is reused, not a new full-suite run or hosted pass. Keep draft pending current-head Linux, Postgres, Next.js and eval checks."
-  - "No public issue/comment, automatic merge, legal signature, dependency workaround or forced push. Codex assisted; external contributor remains jsdhwfmax."
-decisions_made: []
-followups: []
----
-
----
 session: 2026-12-01T08:26Z
 issue: 440
 branch: session/2026-11-30-0825-issue-440
@@ -4738,19 +4673,86 @@ followups: []
 ---
 
 ---
-session: 2026-12-07T09:04Z
-issue: 405
-branch: session/2026-10-27-issue-405
-focus: integrate_upstream_into_existing_contraction_fix_pr407
-phase: draft_integration
+session: 2026-12-07T08:26Z
+issue: 446
+branch: session/2026-12-04-0824-issue-446
+focus: A_PATH_NAMING_ONE_OF_THE_PROCESS_OWN_DESCRIPTORS_IS_WRITTEN_TO_AN_OS_DUP_OF_IT_AFTER_FLUSHING_SYS_STDOUT_AND_SYS_STDERR_SO_OUT_DEV_STDOUT_LANDS_AFTER_WHAT_WAS_PRINTED
+phase: shipped
+delta:
+  files_changed: 3
+  tests_added: 17
+  suite: "4187 passed 7 skipped 26 deselected (after commit, py3.12; the same line on py3.11 before commit, macOS); ruff check + format clean"
+decisions_made: []
+measured: "origin/main 8958cb4 (macOS, py3.12), bench_streaming --n 3 --out /dev/stdout: > file -> rc 0, JSON from line 1, table heading on line 23; >> file holding one line -> that line, then JSON, table heading on line 24; piped -> JSON first. After: > file -> table heading line 1, JSON from line 9; >> file -> earlier line, table heading line 2, JSON from line 10; piped -> table heading line 1, JSON from line 9. Suite 4170 passed before, 4187 after. Revert (io_utils == main, pycache cleared, macOS, the two descriptor test files = 37 tests): 15 red, 22 green. Red = 11 of 12 new order tests + 4 agreement kinds (read-only file, directory, pipe read end, oversized fd number). Green = 1 deliberate control (stderr is line-buffered so its order was already right on macOS) + 21 cases main already handled on macOS. Linux was not available locally; the /proc/self/fd/1 parameters only exist on the ubuntu CI jobs. Resumed from the interrupted 2026-12-04 draft: its io_utils change and its edits to the alias test file were kept as written, tests/test_io_own_descriptor_order.py is new. PR #449."
+context_for_next_session:
+  - "_own_descriptor_RETURNS_THE_FD_NUMBER_FOR_DEV_STD_STREAMS_DEV_FD_N_AND_PROC_SELF_OR_OWN_PID_FD_N_another_process_proc_pid_fd_N_stays_on_the_open_as_given_path_from_444"
+  - "_check_own_descriptor_IS_SHARED_BY_check_writable_AND_THE_WRITER_fstat_plus_F_GETFL_access_mode_every_refusal_is_OSError_EBADF_naming_the_path_including_a_number_too_large_for_a_C_int"
+  - "DESCRIPTOR_TESTS_NOW_STATE_THE_EXPECTED_RESULT_PER_KIND_AND_NO_LONGER_COMPARE_WITH_Path_write_text_which_still_gives_the_platform_answer"
+  - "A_WRITE_THROUGH_A_READ_WRITE_DESCRIPTOR_LANDS_AT_ITS_CURRENT_OFFSET_AND_TRUNCATES_NOTHING_no_caller_in_this_repo_reads_its_destination_first"
+followups: []
+---
+
+---
+session: 2026-12-09T08:24Z
+issue: 450
+branch: session/2026-12-08-0824-issue-450
+focus: A_DESCRIPTOR_PATH_DIGIT_RUN_LONGER_THAN_TEN_SIGNIFICANT_DIGITS_NEVER_REACHES_INT_AND_IS_REFUSED_AS_EBADF_SO_4301_DIGITS_IS_NO_LONGER_A_VALUEERROR_TRACEBACK
+phase: shipped
 delta:
   files_changed: 2
-  tests_added: 0
-  validation: "1,352 related tests on Windows/Python 3.12 passed; whole-tree Ruff and format checks passed. Fixed benchmark k=1..6 decomposition, rankings and metrics match the recorded workload."
-context_for_next_session:
-  - "Integrated upstream 8614fc8 (including the punctuation-only step filter). The two append-only session histories were the only merge conflicts; both sides' entries were preserved."
-  - "The prior contraction implementation, README additions and 25 regression cases are byte-for-byte unchanged in the diff relative to the new base."
-  - "The previous head's two workflow runs report failure with zero jobs. No executed CI test failed. Keep the PR draft pending exact-head hosted requirements and maintainer review."
+  tests_added: 9
+  suite: "4264 passed 7 skipped 26 deselected (after commit, py3.12; the same line on py3.11 before commit, macOS); ruff check + format clean"
 decisions_made: []
+measured: "origin/main dda9937 (macOS, py3.12): bench_streaming --n 2 --out /dev/fd/<4301 nines> -> ValueError traceback, rc 1; <4300 nines> -> the failed-to-write line, rc 2; check_writable and atomic_write_text on /dev/fd/<4301 nines> and /proc/self/fd/<4301 nines> -> ValueError, all four calls. After: the 4301-digit command -> failed-to-write line, rc 2, no traceback. Suite 4255 passed before, 4264 after. Revert (io_utils == main, pycache cleared, the two descriptor test files = 46 tests): 6 red, 40 green. Of the 9 new tests 6 are red (4301-digit command; 4301-digit /dev/fd, /proc/self/fd and /proc/pid/task/N/fd/N rows; 100000-digit row; 4301 leading zeros before an open descriptor number) and 3 are green controls (4300-digit command, 4300-digit row, /dev/fd/2147483648). Neighbours run with 4301 digits and already rc 2 without a traceback: bench_reranker --k and --candidates. Linux was not available locally. Resumed from the interrupted 2026-12-08 draft: its io_utils change and test rows were kept as written after reproducing, re-running the probe and the gates. PR 451."
+context_for_next_session:
+  - "_descriptor_number_STRIPS_LEADING_ZEROS_AND_RETURNS_NO_DESCRIPTOR_MINUS_ONE_FOR_MORE_THAN_TEN_SIGNIFICANT_DIGITS_fstat_of_minus_one_is_EBADF"
+  - "ELEVEN_TO_4300_DIGIT_NUMBERS_NOW_ALSO_SKIP_INT_AND_GET_THE_SAME_EBADF_THEY_GOT_BEFORE_THROUGH_THE_OverflowError_ARM_which_still_serves_ten_digit_numbers_above_a_C_int"
+  - "run_eval_int_of_a_comment_id_SITS_UNDER_except_OSError_ValueError_so_it_was_not_a_neighbour"
+followups: []
+---
+
+---
+session: 2026-12-10T08:54Z
+issue: 452
+branch: session/2026-12-10-0844-issue-452
+focus: JR_SR_AND_LOWERCASE_TITLE_WORDS_HAD_NO_DISCRIMINATOR_SO_AN_UNCITED_CLAIM_RODE_THE_NEXT_MARKER_452_AND_A_MARKER_AFTER_ANY_GATED_ABBREVIATION_WAS_CUT_FROM_ITS_CLAIM_SO_A_CITED_ANSWER_WAS_REFUSED_453
+phase: shipped
+delta:
+  files_changed: 4
+  tests_added: 88
+  suite: "4352 passed, 7 skipped, 26 deselected (-m 'not pg') on py3.11.14 and py3.12.12, re-run after the commit; main 3d3c98c is 4264 passed; ruff check + format clean"
+decisions_made: []
+measured: "main 3d3c98c py3.11.14 through enforce_citations with one retrieved chunk. 452: 'The company was founded by John Smith Jr.' / 'The chairman is Henry Ford Sr.' / 'This is the latest rev.' each followed by a cited sentence were accepted, now refused; the Acme Inc. and et al. controls were already refused. 453: 'The outage started at 5 p.m. [cite:doc-1].', the etc., et al., Acme Inc., 5 ms and vitamin C forms were refused (split into claim and bare marker), now accepted; '... 5 p.m. [cite:doc-1] The cause is unknown.' stays refused. Revert probe (generator.py from origin/main, pycache cleared): marker file 18 red 16 green; title/suffix file is a collection error against main, and with the two new subset names stubbed empty it is 22 red 32 green. python -m evals.run_eval changes only run_id, started_at and git_sha. PR #454 closes both issues."
+context_for_next_session:
+  - "TWO_NEW_GATED_SUBSETS__NAME_SUFFIX_ABBREVIATIONS_jr_sr_lowercase_follow_on_like_190_AND__TITLE_ABBREVIATIONS_capitalized_is_the_title_lowercase_is_the_word_like_138"
+  - "Sr_KEEPS_ITS_TITLE_SENSE_WHEN_CAPITALIZED_AND_NOT_AFTER_A_CAPITALIZED_WORD_by_Sr_Maria_is_one_sentence_Henry_Ford_Sr_is_a_boundary"
+  - "THE_MARKER_RULE_LIVES_IN_THE_MERGE_PASS_OF_split_sentences_NOT_IN__ends_with_abbreviation_the_marker_run_stays_with_the_claim_and_the_gate_is_asked_about_the_text_AFTER_it"
+  - "PUTTING_THE_MARKER_RULE_INSIDE_THE_GATE_WAS_TRIED_FIRST_AND_WAS_WRONG_it_accepted_5_p_m_cite_The_cause_is_unknown_with_the_second_sentence_uncited"
+  - "test_every_abbreviation_is_gated_or_listed_as_unconditional_FORCES_A_NEW__ABBREVIATIONS_ENTRY_TO_PICK_A_SUBSET_OR_A_WRITTEN_REASON"
+  - "ACCEPTED_COSTS_PINNED_King_Jr_Day_Connick_Jr_Trio_rev_3_next_gen_PlayStation_are_now_refused"
+  - "NO_DECISION_ENTRY_the_seven_earlier_abbreviation_gates_did_not_log_one_either_the_rule_is_in_the_code_comments_and_the_tests"
+  - "NOT_DONE_st_and_the_geo_initialisms_191_and_a_plain_sentence_with_the_marker_after_its_period_and_a_space"
+  - "HUNT_CANDIDATES_NOT_FILED_the_rewriter_then_split_cuts_at_an_abbreviation_What_did_the_U_S_then_decide_and_Compare_and_contrast_X_with_Y_gives_What_is_and_contrast_X"
+followups: ["#453"]
+---
+
+---
+session: 2026-12-14T08:23Z
+issue: 455
+branch: session/2026-12-11-0822-issue-455
+focus: AFTER_AN_ABBREVIATIONS_MARKER_ONLY_NOTHING_OR_A_LOWERCASE_CONTINUATION_IS_THE_SAME_SENTENCE_SO_A_DIGIT_INITIAL_UNCITED_SENTENCE_AFTER_NO_FIG_VOL_EQ_PP_PLUS_MARKER_IS_REFUSED_AGAIN
+phase: shipped
+delta:
+  files_changed: 2
+  tests_added: 37
+  suite: "4389 passed, 7 skipped, 26 deselected (-m 'not pg') on py3.11.14 and py3.12.12, run after the code commit, macOS; main 52db77e is 4352 passed; ruff check + format clean"
+decisions_made: []
+measured: "enforce_citations with one retrieved chunk, py3.11.14. 'The answer is no. [cite:doc-1] 3 replicas were lost.', '... the latest fig. [cite:doc-1] 40% of users churned.' and '... the second vol. [cite:doc-1] 12 customers were affected.' are refused on 3d3c98c, accepted on main 52db77e, refused after the fix. 'The office is in the U.S. [cite:doc-1] The cause is unknown.' and the Main St. form are accepted on 3d3c98c and on main, refused after the fix. Differential of 24 claims x 30 tails (720 inputs) over 3d3c98c, main and the fix: main-refuse to fix-accept is 0; main-accept to fix-refuse is 163 (3 digit-initial rows for no, vol, fig and 20 rows each for the 8 ungated claims U.S., St., e.g., vs., Ms., Rev., Dr., Dr. J.), every one an uncited sentence or fragment after the marker that does not start with a lowercase letter; 3d3c98c-refuse to fix-accept is 65, of which 60 are cited or bare-marker tails and 5 are the lowercase continuation 453 chose. Revert probe (generator.py from origin/main, pycache cleared, the new file = 37 tests): 16 red, 21 green; the 21 green are the 20 control rows and the lowercase-continuation split control, all written to hold on main. Linux was not available locally. Resumed from the interrupted 2026-12-11 draft: its generator.py change was kept as written after re-running the repro and the differential; the tests are new. PR number is in the close comment on the issue."
+context_for_next_session:
+  - "THE_MERGE_PASS_NOW_REQUIRES_rest_0_islower_AND_THE_GATE_TO_JOIN_TEXT_AFTER_A_MARKER_RUN_the_gate_alone_said_same_sentence_for_a_digit_after_no_fig_vol_eq_pp_and_for_anything_after_an_ungated_entry"
+  - "NO_MARKER_BETWEEN_IS_UNCHANGED_fig_3_no_5_U_S_Federal_Reserve_St_Peter_Dr_Smith_and_the_191_gap_The_office_is_in_the_U_S_The_cause_was_a_deploy_cite_is_still_accepted"
+  - "NEW_REFUSALS_ACCEPTED_AS_THE_STATED_RULE_text_after_the_marker_that_starts_with_punctuation_or_a_capital_e_g_U_S_cite_comma_which_or_Dr_cite_Smith_was_accepted_for_ungated_entries_and_is_now_refused_as_it_already_was_for_gated_ones"
+  - "A_LOWERCASE_UNCITED_CONTINUATION_AFTER_THE_MARKER_IS_STILL_ACCEPTED_U_S_cite_and_the_lab_is_in_Canada_that_is_the_453_rule_not_a_gap_this_issue_asked_to_close"
+  - "pyproject_addopts_ALREADY_HAS_q_SO_AN_EXTRA_q_ON_THE_COMMAND_LINE_HIDES_THE_PASSED_COUNT_LINE_read_the_exit_code_or_drop_the_flag"
 followups: []
 ---
