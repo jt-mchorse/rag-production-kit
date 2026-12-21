@@ -4170,3 +4170,19 @@ The work was picked up from a draft left by an interrupted session on
 **Open questions / blockers:** none. A lowercase uncited continuation after the marker (`… in the U.S. [cite:doc-1] and the lab is in Canada.`) is still one sentence; that is the rule #453 chose.
 
 **Next session:** none queued. The pull request is linked from issue #455.
+
+## 2026-12-21 — Issue #459: a cited sentence was refused when an abbreviation had an opening bracket, quote or emphasis mark attached
+**Duration:** ~20 min (resumed from an interrupted 2026-12-18 session) · **Branch:** session/2026-12-18-0837-issue-459
+
+- `Use a cache (e.g. Redis) for hot keys [cite:doc-1].` was refused, and so were `"Dr. Smith"`, `**Dr. Smith**`, `(U.S. Federal Reserve)` and `(Fig. 3)` inside a cited sentence. The two abbreviation lookups read the last whitespace token with only its trailing dots removed, so `(e.g` matched nothing and the period was read as the end of an uncited sentence.
+- Both lookups now read a token through one function, `_abbreviation_core`, which also drops what stands in front: any opening bracket (Unicode category `Ps`), any opening quote (`Pi`), the neutral quotes, `*` and `_`, and format characters. The wrapped abbreviation then goes through the same gates as the bare one; no gate was changed.
+- The word in front of the abbreviation is read the same way in the two gates that look at its first character. This closes a false accept that was on main: `The chairman is (Ford Sr. The next claim is cited [cite:doc-1].` was accepted while the same text without the bracket was refused.
+- The issue required that nothing refused in its bare form becomes accepted when wrapped. The new test file checks that directly: for 20 openers and 672 rows (42 claim endings by 16 continuations) the wrapped verdict must equal the bare verdict, and the sentences must be cut at the same words. A direct comparison of main and the fix over the same rows found no bare verdict changed and no wrapped verdict that differs from main's bare verdict.
+- 163 new test cases. Against the unfixed source 87 fail and 76 pass; the 76 are controls (the bare table, rows that were already refused, the excluded characters and the closing side). The suite is 4579 passed on Python 3.11 and 3.12.
+- Characters left out on purpose stay refused: closing quotes that some languages use as openers (`»`, `”`), `~~`, the backtick, dashes, slashes and `¿`.
+
+**Why this work, this session:** #459 was filed by the 2026-12-18 hunt and its first session was interrupted after the plan was posted; this session re-ran the reproduction, reviewed the uncommitted change, revised the tests, and finished it.
+
+**Open questions / blockers:** none for this issue. Two things were seen and not changed. An excluded character on the word in front of `Sr.` (`~~Ford Sr.` or `—Ford Sr.` followed by a cited sentence) is accepted on main and still is, while the bare form is refused; the gate reads the word's first character rather than its first letter. The closing side (`etc.)`, `Inc.)`) is still refused, as the issue records.
+
+**Next session:** none queued. PR #460.
