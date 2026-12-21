@@ -4172,7 +4172,7 @@ The work was picked up from a draft left by an interrupted session on
 **Next session:** none queued. The pull request is linked from issue #455.
 
 ## 2026-12-21 — Issue #459: a cited sentence was refused when an abbreviation had an opening bracket, quote or emphasis mark attached
-**Duration:** ~20 min (resumed from an interrupted 2026-12-18 session) · **Branch:** session/2026-12-18-0837-issue-459
+**Duration:** ~12 min (resumed from an interrupted 2026-12-18 session) · **Branch:** session/2026-12-18-0837-issue-459
 
 - `Use a cache (e.g. Redis) for hot keys [cite:doc-1].` was refused, and so were `"Dr. Smith"`, `**Dr. Smith**`, `(U.S. Federal Reserve)` and `(Fig. 3)` inside a cited sentence. The two abbreviation lookups read the last whitespace token with only its trailing dots removed, so `(e.g` matched nothing and the period was read as the end of an uncited sentence.
 - Both lookups now read a token through one function, `_abbreviation_core`, which also drops what stands in front: any opening bracket (Unicode category `Ps`), any opening quote (`Pi`), the neutral quotes, `*` and `_`, and format characters. The wrapped abbreviation then goes through the same gates as the bare one; no gate was changed.
