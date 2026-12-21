@@ -4756,3 +4756,26 @@ context_for_next_session:
   - "pyproject_addopts_ALREADY_HAS_q_SO_AN_EXTRA_q_ON_THE_COMMAND_LINE_HIDES_THE_PASSED_COUNT_LINE_read_the_exit_code_or_drop_the_flag"
 followups: []
 ---
+
+---
+session: 2026-12-21T08:26Z
+issue: 459
+branch: session/2026-12-18-0837-issue-459
+focus: AN_ABBREVIATION_BEHIND_AN_OPENING_BRACKET_QUOTE_OR_EMPHASIS_MARK_WAS_LOOKED_UP_WITH_THE_OPENER_ATTACHED_SO_A_CITED_SENTENCE_WAS_REFUSED_ONE_TOKEN_READER_NOW_SERVES_BOTH_LOOKUPS
+phase: shipped
+delta:
+  files_changed: 3
+  tests_added: 163
+  suite: "4579 passed, 7 skipped, 26 deselected (-m 'not pg') on py3.11.14 and py3.12.12, run after the code commit, macOS; main 00d661d suite not measured this session; ruff check + format clean"
+decisions_made: []
+measured: "Issue repro through AnthropicGenerator with a fake client, py3.11.14, main 00d661d: the six wrapped rows ('Use a cache (e.g. Redis) ...', the quoted and bold Dr. Smith, '(Dr. Smith, 2020)', '(U.S. Federal Reserve)', '(Fig. 3)') are refused on main and accepted after the fix; 'The answer is (no. The next claim is cited [cite:doc-1].' is refused on both; 'The chairman is (Ford Sr. The next claim is cited [cite:doc-1].' is accepted on main and refused after the fix. Cross-tree differential through enforce_citations, 42 claims x 16 tails = 672 rows: bare verdicts identical on main and the fix (0 changed); for 20 supported openers (13440 wrapped rows) the fix's wrapped verdict equals main's bare verdict in every row; 4789 wrapped rows go refused to accepted and 200 go accepted to refused, all 200 the two Ford Sr. claims; for the 7 excluded characters no row changes. Revert probe (generator.py from origin/main, pycache cleared, new file = 163 tests): 87 red, 76 green; the 76 green are 42 both-verdicts table checks, 1 bare gate check, 18 still-refused rows, 14 excluded-character controls and 1 closing-side control. Linux not available locally; pg-marked tests not run. Resumed from the interrupted 2026-12-18 draft: its generator.py and README change were kept after re-running the repro and the differential; the test file was revised. PR #460."
+context_for_next_session:
+  - "_abbreviation_core_IS_THE_ONE_TOKEN_READER_trailing_dots_and_Cf_then_leading_Ps_Pi_Cf_neutral_quotes_star_underscore_USED_FOR_last_IN_BOTH_LOOKUPS_AND_FOR_prev_IN_THE_Sr_GATE_AND_THE_LONE_CAPITAL_GATE"
+  - "THE_ms_GATE_STILL_READS_THE_RAW_PREVIOUS_TOKEN_it_asks_for_a_digit_anywhere_so_an_opener_cannot_change_it"
+  - "EXCLUDED_ON_PURPOSE_Pf_closing_quotes_used_as_openers_tilde_backtick_dashes_slash_inverted_question_mark_THOSE_TOKENS_MATCH_NOTHING_AS_BEFORE"
+  - "SIDE_EFFECT_Dr_ZWSP_J_Smith_IS_NOW_ONE_SENTENCE_the_previous_token_loses_a_trailing_format_character_as_the_last_token_already_did_since_431"
+  - "NOT_FIXED_PRE_EXISTING_FALSE_ACCEPT_an_EXCLUDED_character_on_the_word_in_front_of_Sr_e_g_tilde_tilde_Ford_Sr_or_em_dash_Ford_Sr_followed_by_a_cited_sentence_is_accepted_on_main_and_after_this_fix_while_the_bare_form_is_refused_the_Sr_gate_reads_the_first_character_not_the_first_letter"
+  - "NOT_DONE_THE_CLOSING_SIDE_etc_close_paren_and_Inc_close_paren_are_still_refused_the_cut_after_terminator_closer_space_is_160s_choice"
+  - "THE_TEST_FILE_REACHES__abbreviation_core_THROUGH_THE_MODULE_NOT_AN_IMPORT_so_a_revert_probe_gets_red_and_green_counts_instead_of_a_collection_error"
+followups: []
+---

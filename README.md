@@ -58,7 +58,10 @@ throughout.
 
 "Every claim sentence" is carried by a sentence splitter, and the hard part
 is abbreviations: a fragment ending in one is merged into the next so its
-lone `[cite:...]` marker still counts. When an abbreviation *also* spells
+lone `[cite:...]` marker still counts, and an opening bracket, quote or
+emphasis mark attached to the abbreviation (`(e.g. Redis)`, `"Dr. Smith"`,
+`**Dr. Smith**`) changes nothing about how it is read (#459). When an
+abbreviation *also* spells
 something that naturally **ends** a claim, merging unconditionally lets an
 uncited claim ride on the following sentence's marker — a false-accept, in
 the layer whose whole job is catching ungrounded text. Eight refined subsets
