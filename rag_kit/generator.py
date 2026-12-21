@@ -37,6 +37,7 @@ import math
 import numbers
 import os
 import re
+import unicodedata
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Any, Protocol
@@ -556,6 +557,48 @@ def _as_finite_float(value: object) -> float | None:
 _LEADING_MARKERS = re.compile(rf"[\s{_FORMAT}]*(?:{_MARKER}[\s{_FORMAT}]*)+")
 
 
+# What may sit in FRONT of an abbreviation inside its whitespace token and
+# still leave it the same abbreviation (#459): `(e.g. Redis)`, `"Dr. Smith"`,
+# `**Dr. Smith**`, `[U.S. Federal Reserve]`. The token was looked up with only
+# its trailing dots removed, so `(e.g` matched nothing, the period was read as
+# a sentence end, and a fully cited sentence was refused at `Use a cache (e.g.`.
+#
+# The population is stated rather than listed from memory: every opening
+# bracket (Unicode category `Ps`, which also holds the low quotes `‚` and
+# `„`), every opening quote (`Pi`), the two neutral quotes, and markdown's
+# two emphasis characters. A format character (`Cf`) among them is read as
+# nothing, as it is after the dot (#431). Not included, on purpose: closing
+# quotes used as openers in some typography (`»`, `”`: category `Pf`,
+# and `SENTENCE_CLOSERS` on the other side of the period), strikethrough `~`,
+# the code-span backtick, dashes and slashes. Those tokens are read as before.
+_NEUTRAL_QUOTES_AND_EMPHASIS = "\"'*_"
+_OPENING_CATEGORIES = frozenset({"Ps", "Pi", "Cf"})
+
+
+def _abbreviation_core(token: str) -> str:
+    """`token` as the abbreviation lookups read it: `(e.g.` -> `e.g`, `"Dr.` -> `Dr`.
+
+    Trailing dots and format characters go, then the opening characters in
+    front (see `_OPENING_CATEGORIES`). Nothing else: a closer after the dot
+    (`etc.)`, `**Dr.**`) leaves the token unmatched, as before, because the
+    splitter cutting after terminator, closer and space is #160's choice.
+
+    This is the ONE reading of a token. Every site that asks "is this an
+    abbreviation / an initial / a capitalized word" calls it, so an opener
+    cannot move a token into or out of a gate: whatever the bare token does,
+    the wrapped one does. Case is read from the result, never from the raw
+    token, whose first character may be a bracket.
+    """
+    core = token.rstrip("." + FORMAT_CHARACTERS)
+    start = 0
+    while start < len(core) and (
+        core[start] in _NEUTRAL_QUOTES_AND_EMPHASIS
+        or unicodedata.category(core[start]) in _OPENING_CATEGORIES
+    ):
+        start += 1
+    return core[start:]
+
+
 def _ends_in_abbreviation_token(fragment: str) -> bool:
     """True if `fragment`'s last token is an `_ABBREVIATIONS` entry or a lone capital.
 
@@ -566,7 +609,7 @@ def _ends_in_abbreviation_token(fragment: str) -> bool:
     tokens = fragment.split()
     if not tokens or not tokens[-1].rstrip(FORMAT_CHARACTERS).endswith("."):
         return False
-    last = tokens[-1].rstrip("." + FORMAT_CHARACTERS)
+    last = _abbreviation_core(tokens[-1])
     return last.lower() in _ABBREVIATIONS or (len(last) == 1 and last.isupper())
 
 
@@ -591,8 +634,11 @@ def _ends_with_abbreviation(fragment: str, following: str = "") -> bool:
     if not tokens:
         return False
     # A format character after the dot is read as nothing, so `Dr.\u200b Smith`
-    # stays one sentence as `Dr. Smith` does (#431).
-    last = tokens[-1].rstrip("." + FORMAT_CHARACTERS)
+    # stays one sentence as `Dr. Smith` does (#431). An opening bracket, quote
+    # or emphasis mark in front is read as nothing too (#459), here and in
+    # `_ends_in_abbreviation_token` alike: `last` is the bare token from this
+    # line on, so every gate below sees what it sees without the opener.
+    last = _abbreviation_core(tokens[-1])
     if not last:
         return False
     if last.lower() in _ABBREVIATIONS:
@@ -661,7 +707,11 @@ def _ends_with_abbreviation(fragment: str, following: str = "") -> bool:
             if stripped and stripped[0].islower():
                 return True
             if last.lower() == "sr" and last[:1].isupper():
-                prev = tokens[-2] if len(tokens) >= 2 else ""
+                # The word in front is read like `last` (#459): `(Ford Sr.`
+                # follows a capitalized name word, and reading the `(` as its
+                # first character called it the title and merged an uncited
+                # claim into the next sentence.
+                prev = _abbreviation_core(tokens[-2]) if len(tokens) >= 2 else ""
                 return not prev[:1].isupper()
             return False
         if last.lower() in _TITLE_ABBREVIATIONS:
@@ -685,7 +735,9 @@ def _ends_with_abbreviation(fragment: str, following: str = "") -> bool:
     # ambiguous name is the safe direction; false-accepting an uncited claim
     # (the bug) is not.
     if len(last) == 1 and last.isupper():
-        prev = tokens[-2].rstrip(".") if len(tokens) >= 2 else ""
+        # `prev` is read like `last`, so `(Dr. J. Smith)` is the name context
+        # `Dr. J. Smith` is (#459).
+        prev = _abbreviation_core(tokens[-2]) if len(tokens) >= 2 else ""
         return prev.lower() in _ABBREVIATIONS or (len(prev) == 1 and prev.isupper())
     return False
 
