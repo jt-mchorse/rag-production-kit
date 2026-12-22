@@ -391,7 +391,11 @@ _ORG_SUFFIX_ABBREVIATIONS = frozenset({"inc", "ltd", "llc", "corp", "co"})
 # separate that from a boundary, but what PRECEDES can: the suffix follows a
 # capitalized name word ("Ford Sr."), the title does not ("by Sr. Maria", or
 # "Sr. Maria" opening a sentence). So a capitalized "Sr." that does not follow
-# a capitalized word keeps the title reading. See `_ends_with_abbreviation`.
+# a capitalized word keeps the title reading. "Capitalized" means the word has
+# an uppercase letter anywhere, not only first: "al-Rashid Sr.", "d'Arcy Sr."
+# and "chairman—Ford Sr." end in a name too (#461). A wholly lowercase name
+# ("bell hooks Sr.") cannot be told from the title reading this way and keeps
+# it. See `_ends_with_abbreviation`.
 _NAME_SUFFIX_ABBREVIATIONS = frozenset({"jr", "sr"})
 
 # The subset of `_ABBREVIATIONS` that spells a *title before a name* ("Dr.
@@ -712,7 +716,11 @@ def _ends_with_abbreviation(fragment: str, following: str = "") -> bool:
                 # first character called it the title and merged an uncited
                 # claim into the next sentence.
                 prev = _abbreviation_core(tokens[-2]) if len(tokens) >= 2 else ""
-                return not prev[:1].isupper()
+                # A name word is one with a capital ANYWHERE (#461). Testing
+                # the first character read `al-Rashid`, `d'Arcy` and
+                # `chairman—Ford` as "not a name", kept the title reading,
+                # and let the uncited claim ride the next sentence's marker.
+                return not any(ch.isupper() for ch in prev)
             return False
         if last.lower() in _TITLE_ABBREVIATIONS:
             # The capitalized token is the title before a name ("Dr. Smith"):
