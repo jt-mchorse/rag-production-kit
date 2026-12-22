@@ -4779,3 +4779,24 @@ context_for_next_session:
   - "THE_TEST_FILE_REACHES__abbreviation_core_THROUGH_THE_MODULE_NOT_AN_IMPORT_so_a_revert_probe_gets_red_and_green_counts_instead_of_a_collection_error"
 followups: []
 ---
+
+---
+session: 2026-12-22T08:19Z
+issue: 461
+branch: session/2026-12-21-0834-issue-461
+focus: THE_Sr_GATE_READ_THE_PREVIOUS_WORDS_FIRST_CHARACTER_SO_AN_UNCITED_CLAIM_ENDING_IN_al_Rashid_Sr_RODE_THE_NEXT_CITATION_A_NAME_WORD_IS_NOW_ONE_WITH_A_CAPITAL_ANYWHERE
+phase: shipped
+delta:
+  files_changed: 2
+  tests_added: 89
+  suite: "4668 passed, 7 skipped, 26 deselected (-m 'not pg') on py3.11.14 and py3.12.12; 4669 passed, 6 skipped, 26 deselected on the repo py3.14 venv; all run after the code commit, macOS; main 394aa4e suite not measured this session; ruff check + format clean"
+decisions_made: []
+measured: "Issue repro through AnthropicGenerator with a fake client, py3.11.14, main 394aa4e: 'It was signed by <word> Sr. The next claim is cited [cite:doc-1].' is accepted on main for al-Rashid, d'Arcy, el-Sayed, chairman-emdash-Ford and tilde-tilde-Ford, refused for Ford, and refused for all of them with Jr.; after the fix all are refused. Cross-tree table, 46 words before the suffix x 4 suffixes (Sr. Jr. sr. jr.) x 4 follow-ons plus 12 fixed sentences = 748 rows: 22 rows change, all accepted to refused, all with capital Sr. after a lowercase-led word that has a later capital (the 6 name shapes plus eBay, iPhone, pH, mRNA, macOS), 11 with a capital-led next sentence and 11 with 'Maria Lopez [cite:doc-1].'; 0 rows change for Jr., sr., jr., for a lowercase continuation, for a claim cited on its own, for 8 lowercase words and for 18 abbreviations before the suffix. Revert probe (generator.py from origin/main, pycache cleared, new file = 89 tests): 29 red, 60 green; the 60 green are controls (10 Jr. rows, 3 capital-led names, 8 opener-wrapped Ford rows, 6 title-sense and cited forms, 8 no-capital words, 24 abbreviation rows, 1 wholly lowercase name). Linux not available locally; pg-marked tests not run. Resumed from the interrupted 2026-12-21 draft commit: its one-line generator change and comment were kept after re-running the repro and the table; 3 test functions (33 cases) were added. PR #462."
+context_for_next_session:
+  - "THE_Sr_GATE_NOW_ASKS_any_isupper_OVER_THE_PREVIOUS_TOKEN_READ_THROUGH__abbreviation_core_not_the_first_character"
+  - "SIDE_EFFECT_A_NON_NAME_WORD_WITH_AN_INNER_CAPITAL_eBay_iPhone_pH_BEFORE_Sr_IS_NOW_A_NAME_WORD_so_signed_by_eBay_Sr_Maria_Lopez_cited_IS_REFUSED_as_signed_by_Ford_Sr_Maria_Lopez_already_was"
+  - "NOT_FIXED_OUT_OF_SCOPE_a_wholly_lowercase_name_bell_hooks_Sr_keeps_the_title_reading_and_is_accepted_a_test_records_it"
+  - "NOT_FIXED_PRE_EXISTING_signed_by_Sr_then_a_capital_led_cited_sentence_is_accepted_and_so_are_e_g_Sr_vs_Sr_2019_Sr_in_front_of_one_the_title_reading_has_no_check_that_a_name_follows"
+  - "THE_BEFORE_AFTER_TABLE_SCRIPT_RUNS_ONE_FILE_AGAINST_TWO_TREES_BY_PYTHONPATH_a_git_archive_of_origin_main_is_the_before_tree"
+followups: []
+---

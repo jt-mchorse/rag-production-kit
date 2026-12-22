@@ -4186,3 +4186,18 @@ The work was picked up from a draft left by an interrupted session on
 **Open questions / blockers:** none for this issue. Two things were seen and not changed. An excluded character on the word in front of `Sr.` (`~~Ford Sr.` or `—Ford Sr.` followed by a cited sentence) is accepted on main and still is, while the bare form is refused; the gate reads the word's first character rather than its first letter. The closing side (`etc.)`, `Inc.)`) is still refused, as the issue records.
 
 **Next session:** none queued. PR #460.
+
+## 2026-12-22 — Issue #461: an uncited claim ending in `al-Rashid Sr.` was accepted on the next sentence's citation
+**Duration:** ~10 min (resumed from an interrupted 2026-12-21 session) · **Branch:** session/2026-12-21-0834-issue-461
+
+- `The firm was founded by Ahmed al-Rashid Sr. The next claim is cited [cite:doc-1].` was accepted, although the first sentence has no citation. The same happened for `d'Arcy Sr.`, `el-Sayed Sr.`, `chairman—Ford Sr.` and `~~Ford Sr.`. With `Jr.`, or with `Ford Sr.`, the claim was refused.
+- "Sr." can be a name suffix ("Henry Ford Sr.") or a title ("signed by Sr. Maria"). The code tells them apart by the word in front: the suffix follows a name word. It decided "name word" from the first character of that word, so a name that starts lowercase, or has a dash, slash or strikethrough in front, was read as the title, and the period was not treated as the end of the sentence.
+- A name word is now a word with a capital letter anywhere in it. The change is one line in `_ends_with_abbreviation`, and the comment on `_NAME_SUFFIX_ABBREVIATIONS` says what "capitalized" means.
+- A table of 748 inputs (46 words before the suffix, the four spellings `Sr.`, `Jr.`, `sr.`, `jr.`, four kinds of continuation, and 12 fixed sentences) was run against main and against the fix. 22 rows changed, all from accepted to refused, and all with a capital `Sr.` after a word that starts lowercase and has a later capital. No row changed for `Jr.`, `sr.` or `jr.`, for a lowercase word such as `by` or `the`, or for any of 18 abbreviations (`etc.`, `p.m.`, `U.S.`, `Dr.` and others) before the suffix.
+- 89 new test cases. Against the unfixed source 29 fail and 60 pass; the 60 are controls (the `Jr.` forms, capital-led names, the title sense, lowercase words and abbreviations before the suffix). The suite is 4668 passed on Python 3.11 and 3.12.
+
+**Why this work, this session:** #461 was filed by the 2026-12-21 hunt and its first session was cut off after one local commit. This session re-ran the reproduction, reviewed that commit, kept its source change, added tests for the cases the table raised, and finished it.
+
+**Open questions / blockers:** none for this issue. One side effect: a word with an inner capital that is not a personal name (`eBay`, `iPhone`, `pH`) now counts as a name word, so `signed by eBay Sr. Maria Lopez [cite:doc-1].` is refused, as `signed by Ford Sr. Maria Lopez [cite:doc-1].` already was. Two things were seen and not changed: a wholly lowercase name (`bell hooks Sr.`) still reads as the title, and the title reading does not check that a name follows, so `signed by Sr.` in front of a cited sentence is accepted.
+
+**Next session:** none queued. PR #462.
