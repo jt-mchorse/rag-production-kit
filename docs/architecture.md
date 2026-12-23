@@ -64,6 +64,13 @@ full-text search (`ts_rank_cd` over a GIN-indexed `tsv` column) and
 pgvector ANN (`embedding <=> query` via HNSW) — then fuses them with
 Reciprocal Rank Fusion so neither channel dominates.
 
+Each channel is read `4k` deep for a search asking for `k`. An HNSW
+index scan returns at most `hnsw.ef_search` rows (40 by default)
+whatever `LIMIT` asks for, so the retriever raises that setting to the
+depth it needs for the dense statement and puts the caller's value back
+before the search returns (#463). pgvector accepts at most 1000, so
+past `k = 250` an index scan still yields at most 1000 dense rows.
+
 ```mermaid
 flowchart LR
     Q[Query text] --> EM[Embedder.embed]
