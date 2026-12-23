@@ -4800,3 +4800,24 @@ context_for_next_session:
   - "THE_BEFORE_AFTER_TABLE_SCRIPT_RUNS_ONE_FILE_AGAINST_TWO_TREES_BY_PYTHONPATH_a_git_archive_of_origin_main_is_the_before_tree"
 followups: []
 ---
+
+---
+session: 2026-12-23T08:24Z
+issue: 465
+branch: session/2026-12-23-0817-issue-465
+focus: COMPARE_AND_CONTRAST_X_AND_Y_GAVE_WHAT_IS_AND_CONTRAST_X_THE_COMPARE_PATTERN_READ_ONLY_COMPARE_AS_THE_VERB_NOW_AND_CONTRAST_IS_PART_OF_IT
+phase: shipped
+delta:
+  files_changed: 2
+  tests_added: 23
+  suite: "4691 passed, 7 skipped, 26 deselected (-m 'not pg') on py3.11.14 and py3.12.12, run after the code commit, macOS; ruff check + format clean"
+decisions_made: []
+measured: "main 704f8e5, py3.11.14: 'Compare and contrast Redis and Memcached' -> ('What is and contrast Redis?', 'What is Memcached?'); same for with/to/vs/versus and for '& contrast'. After: ('What is Redis?', 'What is Memcached?'). 'Compare and contrast and Memcached' went from ('What is and contrast?', 'What is Memcached?') to undecomposed. Revert probe (rewriter.py from origin/main, pycache cleared, 23 new cases): 14 red, 9 green; the 9 are controls (4 one-word-verb rows, the Then-split row, 4 rows already undecomposed). Neighbour probe (optional two-word verb WITHOUT the lookahead): 3 red. Two suites run in parallel collide on port 8765 (capture_demo tests) and show 1-2 false failures; run them one after the other. Linux and pg-marked tests not run. PR #466."
+context_for_next_session:
+  - "AN_OPTIONAL_VERB_TAIL_ALONE_LETS_THE_REGEX_BACK_OFF_TO_THE_ONE_WORD_VERB_the_negative_lookahead_in_front_of_operand_a_is_what_stops_it"
+  - "NOT_CHANGED_first_connector_still_wins_Compare_Tom_and_Jerry_with_Itchy_and_Scratchy_splits_at_the_first_and"
+  - "NOT_CHANGED_Compare_slash_contrast_and_Compare_comma_and_contrast_comma_stay_undecomposed"
+  - "SIDE_EFFECT_Compare_and_contrast_ratios_with_brightness_now_reads_and_contrast_as_the_verb"
+  - "OUTSIDE_DRAFT_PR_407_FOR_405_EDITS_rewriter_py_TOO_it_will_need_a_rebase"
+followups: []
+---

@@ -96,8 +96,18 @@ class Rewriter(Protocol):
 
 
 # "compare X with Y", "compare X and Y", "compare X to Y"
+#
+# "Compare and contrast X and Y" is the same request with a two-word verb. The
+# pattern used to read only `compare` as the verb, so the lazy first operand
+# began at "and contrast" and the first sub-query was "What is and contrast X?"
+# (#465). `and contrast` / `& contrast` now belong to the verb. The lookahead in
+# front of `a` keeps the engine from backing off to the one-word verb when the
+# two-word form finds no operands ("Compare and contrast and Y" would otherwise
+# still yield "What is and contrast?"); such a query is left undecomposed.
 _COMPARE_RE = re.compile(
-    r"^\s*compare\s+(?P<a>.+?)\s+(?:with|to|and|vs\.?|versus)\s+(?P<b>.+?)\s*\??\s*$",
+    r"^\s*compare(?:\s+(?:and|&)\s+contrast)?\s+"
+    r"(?!(?:and|&)\s+contrast\b)"
+    r"(?P<a>.+?)\s+(?:with|to|and|vs\.?|versus)\s+(?P<b>.+?)\s*\??\s*$",
     re.IGNORECASE,
 )
 
@@ -453,7 +463,8 @@ class TemplateRewriter:
 
     Patterns (in priority order):
 
-    1. `compare X with Y` / `compare X and Y` → `[What is X?, What is Y?]`,
+    1. `compare X with Y` / `compare X and Y` → `[What is X?, What is Y?]`
+       (`compare and contrast X and Y` reads the same way, #465),
        on a single sentence: a query the Then-split decomposes goes to it,
        and an entity never spans a `?`/`!`-style sentence end (#364).
     2. `A. Then B.` (sequential-step) → `[A, B]` with the leading "Then "

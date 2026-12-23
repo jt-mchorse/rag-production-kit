@@ -4201,3 +4201,16 @@ The work was picked up from a draft left by an interrupted session on
 **Open questions / blockers:** none for this issue. One side effect: a word with an inner capital that is not a personal name (`eBay`, `iPhone`, `pH`) now counts as a name word, so `signed by eBay Sr. Maria Lopez [cite:doc-1].` is refused, as `signed by Ford Sr. Maria Lopez [cite:doc-1].` already was. Two things were seen and not changed: a wholly lowercase name (`bell hooks Sr.`) still reads as the title, and the title reading does not check that a name follows, so `signed by Sr.` in front of a cited sentence is accepted.
 
 **Next session:** none queued. PR #462.
+
+## 2026-12-23 — Issue #465: "Compare and contrast X and Y" produced the sub-query "What is and contrast X?"
+
+- `TemplateRewriter`'s compare pattern read only `compare` as the verb. For "Compare and contrast Redis and Memcached" its first operand therefore began at "and contrast", and the first sub-query was "What is and contrast Redis?". That sub-query was searched and fused like any other. The `with`, `to`, `vs` and `versus` forms and "compare & contrast" did the same.
+- `and contrast` and `& contrast` are now part of the verb, so the query gives "What is Redis?" and "What is Memcached?".
+- A second change keeps the first one honest. With only an optional two-word verb, the regex falls back to the one-word verb when it finds no operands, and "Compare and contrast and Memcached" still gave "What is and contrast?". A lookahead in front of the first operand refuses that, and such a query is left undecomposed.
+- 23 new test cases. Against the unfixed source 14 fail and 9 pass; the 9 are controls. With the lookahead removed 3 fail. The suite is 4691 passed on Python 3.11 and 3.12.
+
+**Why this work, this session:** #465 was filed by the 2026-12-22 hunt and was the smallest open bug in a priority-tier repo.
+
+**Open questions / blockers:** none for this issue. Not changed: when an operand contains a connector ("Compare Tom and Jerry with Itchy and Scratchy") the first connector still wins. The outside draft PR #407 (for #405) edits the same file and will need a rebase.
+
+**Next session:** none queued. PR #466.
