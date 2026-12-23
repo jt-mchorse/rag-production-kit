@@ -4821,3 +4821,28 @@ context_for_next_session:
   - "OUTSIDE_DRAFT_PR_407_FOR_405_EDITS_rewriter_py_TOO_it_will_need_a_rebase"
 followups: []
 ---
+
+---
+session: 2026-12-23T08:43Z
+issue: 463
+branch: session/2026-12-23-0817-issue-463
+focus: AN_HNSW_INDEX_SCAN_RETURNS_AT_MOST_hnsw_ef_search_ROWS_DEFAULT_40_SO_THE_DENSE_CHANNEL_STOPPED_AT_40_ON_A_LARGE_CORPUS_THE_DENSE_STATEMENT_NOW_RUNS_WITH_IT_RAISED_TO_candidate_k_AND_THE_CALLERS_VALUE_IS_PUT_BACK
+phase: shipped
+delta:
+  files_changed: 3
+  tests_added: 41
+  suite: "4708 passed, 7 skipped, 50 deselected (-m 'not pg') and 50 passed (-m pg, scratch cluster PG 17.6 + pgvector 0.8.7) on py3.11.14 and py3.12.12, macOS, run after merging main 806ea37; CI integration-pg on PR 468 (pgvector/pgvector:pg16, PostgreSQL 16.16) 50 passed; ruff check + format clean"
+decisions_made: []
+measured: "main 704f8e5, PG 17.6 + pgvector 0.8.7, 3000 documents through Indexer then ANALYZE, query zebra (no lexical match): rerank_pool k=11/20/50 -> 40/40/40 and search k=50 -> 40 results; after the fix 44/80/200 and 50; SHOW hnsw.ef_search is 40 afterwards in both. Median of 300 searches on the 4000-row test corpus: k=5 1.41 ms before, 1.52 ms after; k=50 1.30 ms before (40 results), 3.37 ms after (50 results). Revert probe (retriever.py from origin/main, pycache cleared, py3.11): 40 red, 1 green (rerank_pool k=10 asks for exactly 40, a control); 17 of the red fail on the missing helper, 23 on counts or on the setting not being raised. Wrong variants run against the file: no restore 15 red, no clamp 4 red, restore in finally 3 red, always set 6 red. The new file takes 5.9 s, 5.4 s of it indexing 4000 rows."
+context_for_next_session:
+  - "_dense_scan_depth_IN_retriever_py_READS_current_setting_THEN_set_config_is_local_true_TO_min_candidate_k_1000_ONLY_WHEN_THE_CURRENT_VALUE_IS_LOWER_AND_RESTORES_THE_VALUE_IT_READ"
+  - "THE_RESTORE_IS_NEEDED_BECAUSE_RELEASE_SAVEPOINT_KEEPS_A_SET_LOCAL_so_inside_a_caller_owned_transaction_the_raised_value_would_have_stayed_until_the_callers_commit"
+  - "NO_RESTORE_ON_ERROR_the_scope_rollback_undoes_the_SET_LOCAL_and_a_statement_on_the_failed_transaction_would_hide_the_real_error"
+  - "ONLY_A_CONNECTION_WITH_BOTH_execute_AND_transaction_IS_TUNED_the_unit_test_fakes_have_at_most_one_and_one_of_them_test_lexical_unicode_normalization_IS_ITS_OWN_CURSOR_so_gating_on_execute_alone_went_2_red"
+  - "LIMIT_ABOVE_candidate_k_1000_k_over_250_or_over_62_multi_hop_AN_INDEX_SCAN_STILL_RETURNS_AT_MOST_1000_DENSE_ROWS_hnsw_iterative_scan_NOT_USED_no_pgvector_version_floor_is_declared"
+  - "PGVECTOR_0_8_7_PLANNER_COST_FOR_HNSW_GROWS_WITH_ef_search_so_raising_it_moves_some_queries_to_a_sort_3000_rows_LIMIT_200_is_an_index_scan_at_40_and_a_sort_at_200"
+  - "THE_PG_TESTS_INDEX_4000_DOCUMENTS_OF_ABOUT_540_CHARACTERS_ONCE_PER_MODULE_AND_EXPLAIN_EVERY_DENSE_STATEMENT_ON_THE_SAME_CONNECTION_a_narrow_table_is_sorted_instead"
+  - "current_setting_hnsw_ef_search_IS_NULL_UNTIL_PGVECTOR_IS_LOADED_the_lexical_statement_on_documents_loads_it_so_the_read_comes_after_it"
+  - "LOCAL_PG_ON_MACOS_NEEDS_LC_ALL_en_US_UTF_8_FOR_pg_ctl_start_otherwise_postmaster_became_multithreaded_during_startup"
+followups: []
+---
