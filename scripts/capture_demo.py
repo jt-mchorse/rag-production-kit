@@ -57,6 +57,10 @@ from pathlib import Path
 from urllib.parse import urlencode
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
+from rag_kit.io_utils import standing_in_for_a_missing_stderr  # noqa: E402
 
 DEFAULT_QUERY = "postgres tuning"
 DEFAULT_K = 3
@@ -310,6 +314,7 @@ def _maybe_run_curl(query: str) -> None:
     )
 
 
+@standing_in_for_a_missing_stderr()
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description="Deterministic 60-second demo capture orchestrator for rag-production-kit."

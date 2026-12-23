@@ -41,6 +41,7 @@ _REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
+from rag_kit.io_utils import standing_in_for_a_missing_stderr  # noqa: E402
 from rag_kit.streaming import _json_safe  # noqa: E402
 from rag_kit.telemetry import (  # noqa: E402
     Aggregate,
@@ -417,6 +418,7 @@ def _url_host(host: str) -> str:
     return f"[{host}]" if ":" in host else host
 
 
+@standing_in_for_a_missing_stderr()
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description="Serve a stdlib dashboard for the cost-telemetry SQLite store."
