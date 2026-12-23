@@ -24,7 +24,8 @@ single-shot path with the rewritten query.
 from __future__ import annotations
 
 import unicodedata
-from contextlib import AbstractContextManager, nullcontext
+from collections.abc import Iterator
+from contextlib import AbstractContextManager, contextmanager, nullcontext
 from dataclasses import dataclass
 from typing import Any
 
@@ -76,6 +77,73 @@ def _read_scope(conn: Any) -> AbstractContextManager[Any]:
     """
     transaction = getattr(conn, "transaction", None)
     return transaction() if callable(transaction) else nullcontext()
+
+
+# The largest `hnsw.ef_search` pgvector accepts (its range is 1 to 1000).
+_HNSW_EF_SEARCH_MAX = 1000
+
+
+@contextmanager
+def _dense_scan_depth(conn: Any, candidate_k: int) -> Iterator[None]:
+    """Let the HNSW scan return `candidate_k` rows for the dense statement (#463).
+
+    `hnsw.ef_search` is the size of the candidate list an HNSW index scan
+    keeps, and the scan cannot return more rows than that whatever `LIMIT`
+    asks for. pgvector's default is 40, so once the corpus was large enough
+    for the planner to use the index, the dense channel stopped at 40 rows:
+    `search(k=50)` returned 40 chunks and the rerank pool was 40 deep for
+    every `k` from 11 up, not `4k`. A small corpus is sorted without the
+    index and was never affected, which is why the five-row tests did not
+    see it.
+
+    Inside this block the setting is at least `candidate_k`:
+
+    * It is only ever raised. A caller or a database default that already
+      asks for a deeper scan (for recall) keeps it.
+    * It is clamped to 1000, the most pgvector accepts. **Above
+      `candidate_k = 1000` -- `k > 250`, or `k > 62` with a multi-hop
+      rewriter -- an index scan still returns at most 1000 dense rows.**
+      `hnsw.iterative_scan` lifts that, but only exists from pgvector 0.8.0
+      and this package declares no pgvector version floor.
+    * The value found is put back before the block ends. `SET LOCAL` lasts
+      until the end of the *outermost* transaction, and `_read_scope` is only
+      a savepoint when the caller already has a transaction open: releasing a
+      savepoint keeps the setting, so without the restore every later
+      statement in the caller's transaction ran with this search's value.
+      On an error the restore is skipped, because the scope's rollback (of
+      the transaction or of the savepoint) undoes the `SET LOCAL` itself and
+      a statement on the failed transaction would only hide the real error.
+
+    Must run inside `_read_scope`, after a statement that has touched
+    `documents`: planning one loads pgvector, which is what defines the
+    setting. Before that `current_setting` reads NULL (or `''` when an
+    earlier `SET LOCAL` of the then-unknown name was rolled back), and the
+    value to put back is the default.
+
+    The three statements go through `conn.execute`, psycopg's shortcut, and
+    only on a connection that also offers `transaction()`. Without one
+    `_read_scope` opened no scope, and a `SET LOCAL` with no scope around it
+    is either a no-op or a leak. The duck-typed connections the unit tests
+    use offer `cursor()` and at most one of the two; they have no index to
+    tune and are sent nothing -- the same rule `_read_scope` follows.
+    """
+    execute = getattr(conn, "execute", None)
+    if not callable(execute) or not callable(getattr(conn, "transaction", None)):
+        yield
+        return
+    wanted = min(candidate_k, _HNSW_EF_SEARCH_MAX)
+    row = execute("SELECT current_setting('hnsw.ef_search', true)").fetchone()
+    found = row[0] if row else None
+    known = isinstance(found, str) and found.isdigit()
+    if known and int(found) >= wanted:
+        yield
+        return
+    execute("SELECT set_config('hnsw.ef_search', %s, true)", (str(wanted),))
+    yield
+    if known:
+        execute("SELECT set_config('hnsw.ef_search', %s, true)", (found,))
+    else:
+        execute("SET LOCAL hnsw.ef_search TO DEFAULT")
 
 
 @dataclass
@@ -181,6 +249,9 @@ class Retriever:
         the library cite the same chunks: it used to call `search` with an
         already over-fetched `k`, and `_hybrid_search` over-fetched again, so
         each channel was read 16k deep instead of 4k and the pools differed.
+
+        The dense channel is that deep on an HNSW index scan too (#463), up
+        to pgvector's limit of 1000 rows: see `_dense_scan_depth`.
         """
         if not isinstance(k, int) or isinstance(k, bool) or k <= 0:
             raise ValueError(f"k must be a positive integer, got {k!r}")
@@ -315,7 +386,9 @@ class Retriever:
             ORDER BY embedding <=> %s::vector
             LIMIT %s
             """
-            with self.conn.cursor() as cur:
+            # `_dense_scan_depth` (#463): without it an HNSW index scan returns
+            # at most `hnsw.ef_search` rows (40 by default), not `candidate_k`.
+            with _dense_scan_depth(self.conn, candidate_k), self.conn.cursor() as cur:
                 cur.execute(dense_sql, (qvec, qvec, candidate_k))
                 dense_raw = cur.fetchall()
         # Sort on (distance, external_id): distance first so the channel's

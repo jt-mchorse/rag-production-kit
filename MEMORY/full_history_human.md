@@ -4214,3 +4214,19 @@ The work was picked up from a draft left by an interrupted session on
 **Open questions / blockers:** none for this issue. Not changed: when an operand contains a connector ("Compare Tom and Jerry with Itchy and Scratchy") the first connector still wins. The outside draft PR #407 (for #405) edits the same file and will need a rebase.
 
 **Next session:** none queued. PR #466.
+
+## 2026-12-23 — Issue #463: on a large corpus the dense channel returned at most 40 rows
+
+- pgvector's HNSW index scan returns at most `hnsw.ef_search` rows, whatever `LIMIT` asks for, and the default is 40. Nothing in the repo set it. Once the corpus was large enough for the planner to use the index, `Retriever.search(k=50)` returned 40 chunks and the rerank pool was 40 deep for every `k` from 11 up. The existing `pg` tests index three to five rows, which Postgres sorts without the index, so none of them saw it.
+- The dense statement now runs with `hnsw.ef_search` raised to `min(candidate_k, 1000)` when the current value is lower. A higher value set by the caller or the database is left alone.
+- The value that was there is put back before the search returns. This matters inside a transaction the caller already has open: the search runs in a savepoint there, and releasing a savepoint keeps a `SET LOCAL`, so without the restore the caller's later statements would have run with the search's value. If the dense statement fails, nothing is restored by hand, because the rollback undoes the setting.
+- pgvector accepts at most 1000. For `k` above 250 (or above 62 with a multi-hop rewriter) an index scan still returns at most 1000 dense rows. The docstring and `docs/architecture.md` say so. `hnsw.iterative_scan` would lift this, but it needs pgvector 0.8.0 and the repo declares no minimum pgvector version.
+- There is one dense SQL statement in the repo, in `Retriever._hybrid_search`. `search`, `rerank_pool`, the streaming pipeline and the multi-hop path all go through it.
+- Measured on PostgreSQL 17.6 with pgvector 0.8.7 and 3000 documents: `search(k=50)` returned 40 results before and 50 after; `rerank_pool(k=20)` returned 40 before and 80 after.
+- 41 new test cases, 24 of them against a real database. They index 4000 documents once and check, with `EXPLAIN` on the same connection, that every dense statement really is an index scan. Against the unfixed source 40 fail and 1 passes; the one that passes asks for exactly 40 rows and is a control. The new file takes about 6 seconds, nearly all of it indexing. The suite is 4708 passed on Python 3.11 and 3.12, and the 50 database tests pass locally and in CI on the pg16 image.
+
+**Why this work, this session:** #463 was filed on 2026-12-22 and is the only open priority:high issue in this repo.
+
+**Open questions / blockers:** none for this issue. Two things to know. In pgvector 0.8.7 the planner's cost for an index scan grows with `hnsw.ef_search`, so raising it also moves some mid-sized queries from the index to a sort; the counts are right either way. And every search now sends one extra statement to read the setting (two more when it has to raise it): a default `k=5` search went from a median of 1.41 ms to 1.52 ms on a local socket.
+
+**Next session:** none queued. PR #468. A follow-up worth considering is declaring a pgvector version floor so that `hnsw.iterative_scan` can serve depths above 1000.
