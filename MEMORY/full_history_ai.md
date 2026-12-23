@@ -4846,3 +4846,25 @@ context_for_next_session:
   - "LOCAL_PG_ON_MACOS_NEEDS_LC_ALL_en_US_UTF_8_FOR_pg_ctl_start_otherwise_postmaster_became_multithreaded_during_startup"
 followups: []
 ---
+
+---
+session: 2026-12-23T08:50Z
+issue: 467
+branch: session/2026-12-23-0837-issue-467
+focus: WITH_STDERR_CLOSED_ERROR_LINES_AND_ARGPARSE_USAGE_WENT_TO_STDOUT_EVERY_ENTRY_POINT_MAIN_NOW_RUNS_INSIDE_standing_in_for_a_missing_stderr_A_DISCARDING_STREAM_AND_THE_NULL_DEVICE_ON_DESCRIPTOR_2
+phase: shipped
+delta:
+  files_changed: 9
+  tests_added: 49
+  suite: "4740 passed, 7 skipped, 26 deselected (-m 'not pg') on py3.11.14 and py3.12.12, run one after the other after the code commit, macOS; ruff check + format clean"
+decisions_made: []
+measured: "main 806ea37, py3.11.14, each command under 2>/dev/null and with descriptor 2 closed: the six rows of the issue reproduce (stdout bytes 343/438, 0/115, 0/64, 0/79, 0/40, 0/78, exit 2 in both); 15 of 20 rows differed before, and after the fix all 20 are the same (numbers blanked where stdout carries timings). bench_streaming --out /dev/stderr was exit 2 under 2>&- and exit 0 under 2>/dev/null, now exit 0 in both. Running dashboard under 2>&-: 3596 bytes on stdout before (seeded and serving lines plus a traceback for each of two requests after the store directory was removed), 0 after; three successful requests added 0 bytes before and after. Descriptor 2 before: the temp file behind bench_streaming --out, the three run_eval results temp files and the dashboard listening socket; after: only the null device. capture_demo --launch-server children (argv swapped for a reporter, Popen arguments kept): descriptor 2 closed and sys.stderr None before, null device and a real stream after. Revert probe (8 source files from origin/main, pycache cleared, 49 tests): 40 red, 9 green; the 9 are controls (5 rows that write nothing to stderr, the harness check, the table check, diagnostics reach an existing stderr, the scripts list check). Linux and pg-marked tests not run. PR #469."
+context_for_next_session:
+  - "THE_SEAM_IS_A_DECORATOR_ON_main_IN_evals_run_eval_THE_FIVE_scripts_AND_demo_streaming_server_a_new_script_with_a_main_fails_test_every_script_with_a_main_is_listed_until_it_is_added_and_wrapped"
+  - "BOTH_CHANGES_ARE_UNDONE_WHEN_main_RETURNS_an_in_process_caller_gets_sys_stderr_None_and_a_closed_descriptor_2_back"
+  - "capture_demo_NOW_IMPORTS_rag_kit_io_utils_AT_MODULE_TOP_it_inserted_REPO_ROOT_in_sys_path_only_inside_functions_before"
+  - "NOT_COVERED_files_opened_during_import_before_main_can_still_get_descriptor_2_while_open_psycopg_METADATA_was_measured"
+  - "NOT_RUN_capture_demo_launch_server_against_the_real_server_and_curl_under_closed_stderr_and_run_eval_post_comment_warnings_as_a_child"
+  - "A_TEST_OF_A_SERVER_WITH_NO_STDERR_CANNOT_READ_THE_BANNER_FOR_THE_PORT_it_picks_a_free_port_first"
+followups: []
+---

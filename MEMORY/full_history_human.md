@@ -4230,3 +4230,16 @@ The work was picked up from a draft left by an interrupted session on
 **Open questions / blockers:** none for this issue. Two things to know. In pgvector 0.8.7 the planner's cost for an index scan grows with `hnsw.ef_search`, so raising it also moves some mid-sized queries from the index to a sort; the counts are right either way. And every search now sends one extra statement to read the setting (two more when it has to raise it): a default `k=5` search went from a median of 1.41 ms to 1.52 ms on a local socket.
 
 **Next session:** none queued. PR #468. A follow-up worth considering is declaring a pgvector version floor so that `hnsw.iterative_scan` can serve depths above 1000.
+
+## 2026-12-23 — Issue #467: with stderr closed, error lines and argparse usage text were written to stdout
+
+- When a command is started with stderr closed (`2>&-`), Python sets `sys.stderr` to `None`, and `print(..., file=None)` writes to stdout. Every diagnostic in `evals/run_eval.py` and the scripts is printed that way, so `bench_reranker.py --k 0 --output json` put the usage block on the stream the JSON is read from, and a running telemetry dashboard printed its `serving` line and the traceback of each failed request to stdout.
+- `rag_kit/io_utils.py` has a new `standing_in_for_a_missing_stderr`, applied as a decorator on the `main` of all seven entry points: `evals/run_eval.py`, the five scripts and `demo/streaming/server.py`. While `main` runs, a missing `sys.stderr` is a stream that discards, and a closed descriptor 2 is opened on the null device. Both are put back when `main` returns.
+- The second part matters because the operating system hands out the lowest free number. Before the fix the temp file behind `bench_streaming.py --out`, the three eval results files and the dashboard's listening socket were each given descriptor 2, and the two child processes `capture_demo.py --launch-server` starts were handed a closed descriptor 2.
+- 49 new tests. They start real child processes with descriptor 2 closed and compare stdout, output files and exit code with the same command under `2>/dev/null`. Against the unfixed source 40 fail and 9 pass; the 9 are controls. The suite is 4740 passed on Python 3.11 and 3.12.
+
+**Why this work, this session:** #467 was filed by the 2026-12-23 hunt; the same class had already been fixed in llm-eval-harness, chunking-strategies-lab and embedding-model-shootout.
+
+**Open questions / blockers:** none for this issue. Not covered: a file opened while modules are imported, before `main` runs, can still be given descriptor 2 for the moment it is open. Not run: `capture_demo.py --launch-server` against the real server and `curl` with stderr closed (the test swaps the two commands for a reporter so port 8765 is not bound), Linux, and the pg-marked tests.
+
+**Next session:** none queued. PR #469.
