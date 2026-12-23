@@ -40,6 +40,7 @@ if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
 from rag_kit.fusion import reciprocal_rank_fusion  # noqa: E402
+from rag_kit.io_utils import standing_in_for_a_missing_stderr  # noqa: E402
 from rag_kit.rewriter import Rewriter, TemplateRewriter  # noqa: E402
 from rag_kit.text import word_tokens  # noqa: E402
 
@@ -308,6 +309,7 @@ def _print_json(results: Sequence[_QueryResult], k: int, elapsed_ms: float) -> N
     print(json.dumps(out, indent=2))
 
 
+@standing_in_for_a_missing_stderr()
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description="Bench TemplateRewriter recall@k on multi-hop fixture."

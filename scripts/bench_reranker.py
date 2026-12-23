@@ -48,6 +48,7 @@ if str(_REPO_ROOT) not in sys.path:
 
 from evals.run_eval import CORPUS_PATH, DATASET_PATH, _load_corpus, _load_dataset  # noqa: E402
 from evals.run_eval import _retrieve_in_memory as _eval_retrieve  # noqa: E402
+from rag_kit.io_utils import standing_in_for_a_missing_stderr  # noqa: E402
 from rag_kit.reranker import Candidate, LexicalOverlapReranker, Reranker  # noqa: E402
 from scripts.bench_rewriter import _CORPUS as _MULTI_HOP_CORPUS  # noqa: E402
 from scripts.bench_rewriter import _QUERIES as _MULTI_HOP_QUERIES  # noqa: E402
@@ -209,6 +210,7 @@ def _parse_ks(raw: str) -> tuple[int, ...]:
     return ks
 
 
+@standing_in_for_a_missing_stderr()
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--k", type=_parse_ks, default=DEFAULT_KS, help="default: 1,3,5")

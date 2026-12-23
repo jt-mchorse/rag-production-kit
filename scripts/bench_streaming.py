@@ -29,6 +29,7 @@ _REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
+from rag_kit.io_utils import standing_in_for_a_missing_stderr  # noqa: E402
 from rag_kit.reranker import LexicalOverlapReranker  # noqa: E402
 from rag_kit.retriever import RetrievalResult  # noqa: E402
 from rag_kit.streaming import PhaseTimings, StreamingPipeline  # noqa: E402
@@ -174,6 +175,7 @@ def print_table(t: PhaseTimings) -> None:
         print(f"{phase:<12} {s['n']:>5} {_fmt(s['p50_ms']):>10} {_fmt(s['p95_ms']):>10}")
 
 
+@standing_in_for_a_missing_stderr()
 def main(argv: Sequence[str] | None = None) -> int:
     """Run the bench and return the process exit code.
 

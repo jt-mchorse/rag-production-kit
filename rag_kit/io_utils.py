@@ -18,11 +18,13 @@ from __future__ import annotations
 
 import contextlib
 import errno
+import io
 import os
 import re
 import secrets
 import stat
 import sys
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
@@ -533,6 +535,122 @@ def atomic_write_text(path: str | Path, text: str) -> None:
         if tmp_path is not None:
             with contextlib.suppress(FileNotFoundError):
                 tmp_path.unlink()
+
+
+class _DiscardingStream(io.TextIOBase):
+    """A text stream that accepts every write and keeps none of it."""
+
+    def writable(self) -> bool:
+        return True
+
+    def write(self, s: str) -> int:
+        return len(s)
+
+
+@contextlib.contextmanager
+def standing_in_for_a_missing_stderr() -> Iterator[None]:
+    """Give the block a stderr to write to when the process has none (#467).
+
+    Python sets `sys.stderr` to `None` when descriptor 2 is closed at start-up
+    (`2>&-`, some cron wrappers and daemons). `print(..., file=None)` writes to
+    stdout, and that is how every diagnostic in `evals/run_eval.py` and under
+    `scripts/` is printed, argparse's usage text included. Measured here:
+    `bench_reranker.py --k 0 --output json 2>&-` put the usage block on the
+    stream the JSON is read from, `bench_streaming.py --out <unwritable>`
+    appended its `::error::` line to the phase table, and a running
+    `telemetry_dashboard.py` printed its `serving` line and the traceback of
+    every request that failed to stdout. Handled around the whole of an entry
+    point's `main`, so a stderr write added later is covered without anyone
+    remembering to guard it, and for a server it covers the handler threads for
+    as long as `serve_forever` runs.
+
+    Two things are put in place for the block, and both are undone when it
+    ends, so a program that calls `main([...])` in process finds `sys.stderr`
+    and descriptor 2 as it left them:
+
+    - `sys.stderr`, when it is `None`, is a stream that discards what it is
+      given. With no stderr there is nowhere to deliver a diagnostic; stdout,
+      the files written and the exit code are what they would have been.
+    - Descriptor 2, when it is closed, is opened on the null device. The
+      operating system hands out the lowest free number, so the next thing
+      opened was given descriptor 2: measured for the temp file
+      `atomic_write_text` creates behind `bench_streaming.py --out` and each
+      `run_eval.py` results JSON, and for the dashboard's listening socket.
+      Anything writing to descriptor 2 by number (C code, `faulthandler`)
+      would have written into that file. A child process inherits it too:
+      the SSE server and the `curl` that `capture_demo.py --launch-server`
+      starts were handed a closed descriptor 2, and now get the null device.
+      It also makes `--out /dev/stderr` the discard it is under
+      `2>/dev/null`. If the null device cannot be opened the block runs
+      without it.
+
+    A stderr that exists is left alone, whatever it is. So is a descriptor 2
+    that is open, even when `sys.stderr` is `None`. Usable as a decorator.
+    Files opened while modules are imported, before `main` is called, are
+    outside the block.
+    """
+    occupied = _occupy_closed_descriptor_2()
+    replaced = sys.stderr is None
+    if replaced:
+        sys.stderr = _DiscardingStream()
+    try:
+        yield
+    finally:
+        if replaced:
+            sys.stderr = None
+        if occupied is not None:
+            _release_descriptor_2(occupied)
+
+
+_STDERR_FD = 2
+
+
+def _occupy_closed_descriptor_2() -> tuple[int, int] | None:
+    """Open the null device on descriptor 2 if it is closed.
+
+    Returns the `(st_dev, st_ino)` of what was opened, or `None` if
+    descriptor 2 was already open or the null device could not be put there.
+    """
+    try:
+        os.fstat(_STDERR_FD)
+    except OSError as e:
+        if e.errno != errno.EBADF:
+            return None
+    else:
+        return None
+    try:
+        fd = os.open(os.devnull, os.O_WRONLY)
+    except OSError:
+        return None
+    try:
+        if fd != _STDERR_FD:
+            # Descriptor 0 or 1 was closed as well and `os.open` returned that
+            # one; `dup2` leaves the copy inheritable, as a stderr is.
+            try:
+                os.dup2(fd, _STDERR_FD)
+            finally:
+                os.close(fd)
+        else:
+            os.set_inheritable(_STDERR_FD, True)
+        st = os.fstat(_STDERR_FD)
+    except OSError:
+        return None
+    return (st.st_dev, st.st_ino)
+
+
+def _release_descriptor_2(occupied: tuple[int, int]) -> None:
+    """Close descriptor 2 again if it is still what `_occupy_closed_descriptor_2` opened.
+
+    The block may have pointed descriptor 2 somewhere else in the meantime;
+    that descriptor is not this function's to close.
+    """
+    try:
+        st = os.fstat(_STDERR_FD)
+    except OSError:
+        return
+    if (st.st_dev, st.st_ino) == occupied:
+        with contextlib.suppress(OSError):
+            os.close(_STDERR_FD)
 
 
 def copy_json_value(value: Any) -> Any:

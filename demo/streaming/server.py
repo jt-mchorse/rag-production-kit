@@ -37,6 +37,7 @@ _REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
+from rag_kit.io_utils import standing_in_for_a_missing_stderr  # noqa: E402
 from rag_kit.reranker import (  # noqa: E402
     Candidate,
     LexicalOverlapReranker,
@@ -218,6 +219,7 @@ class Handler(BaseHTTPRequestHandler):
                 return
 
 
+@standing_in_for_a_missing_stderr()
 def main(host: str = "127.0.0.1", port: int = 8765) -> None:
     server = ThreadingHTTPServer((host, port), Handler)
     print(f"streaming demo on http://{host}:{port}/")

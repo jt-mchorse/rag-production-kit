@@ -50,7 +50,7 @@ from rag_kit import (
     enforce_citations,
 )
 from rag_kit.generator import _CITE_PATTERN
-from rag_kit.io_utils import atomic_write_text, check_writable
+from rag_kit.io_utils import atomic_write_text, check_writable, standing_in_for_a_missing_stderr
 from rag_kit.retriever import RetrievalResult
 from rag_kit.text import word_tokens
 
@@ -584,6 +584,7 @@ def _diff_markdown(current: Path, baseline: Path) -> str:
     return out.stdout
 
 
+@standing_in_for_a_missing_stderr()
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
