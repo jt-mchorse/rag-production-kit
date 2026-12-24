@@ -413,6 +413,35 @@ _NAME_SUFFIX_ABBREVIATIONS = frozenset({"jr", "sr"})
 # direction (#126). "ms" has its own gate above; "st" is #191's recorded gap.
 _TITLE_ABBREVIATIONS = frozenset({"dr", "mr", "mrs", "prof", "rev", "gen", "sen", "rep"})
 
+# The tokens that make a NAME CONTEXT for a lone capital after them: the "J."
+# of "Dr. J. Smith" is an initial, so its period is not a sentence end. Only a
+# title written before a name does that. The rule used to test the whole of
+# `_ABBREVIATIONS`, so "vs", "i.e", "e.g", "cf", "viz" and the geo initialisms
+# counted too, and an uncited claim ending in a letter after one of them
+# ("We compared vitamin A vs. C.", "Use a drive letter, e.g. C.") merged into
+# the next sentence and rode ITS `[cite:...]` marker (#470): #126's "vitamin
+# C." behind an abbreviation. It also matched an entry written with no period
+# at all, where nothing had asked whether the token was an abbreviation ("A vs
+# C.", "see fig C.", "board rev C.").
+#
+# The members are the titles of `_TITLE_ABBREVIATIONS`, plus "ms" (the title
+# sense of `_UNIT_COLLISION_ABBREVIATIONS`), "st" (Saint: "St. J. Vianney") and
+# "sr" (Sister, Senor: "Sr. M. Teresa"). Not "jr": a suffix ends a name. Not the
+# Latin markers, the company suffixes, the numeric references or the geo
+# initialisms: none of them is followed by a person's initial as a rule, and
+# where one is ("e.g. J. Smith", "Roe vs. J. Doe") nothing separates it from
+# "e.g. C. The ...", so it is refused, the safe direction (#126).
+#
+# A member is read as a title only in TITLE CASE ("Dr", not "dr" or "DR"): the
+# lowercase token is the word or the unit (#138, #452), and the all-capitals
+# one is as often an acronym ("MS C.", "DR B."). The members in
+# `_NAME_CONTEXT_NEEDS_PERIOD` must also carry their own period, because the
+# bare capitalized word ends ordinary claims: "They are Gen Z.", "The board is
+# Rev C.". The others may be written without it ("Dr J. Smith"). See
+# `_is_name_context`.
+_NAME_CONTEXT_TITLES = _TITLE_ABBREVIATIONS | {"ms", "st", "sr"}
+_NAME_CONTEXT_NEEDS_PERIOD = frozenset({"rev", "gen"})
+
 _HAS_DIGIT_RE = re.compile(r"\d")
 
 
@@ -603,6 +632,28 @@ def _abbreviation_core(token: str) -> str:
     return core[start:]
 
 
+def _is_name_context(token: str) -> bool:
+    """True if a lone capital straight after `token` is a name's initial.
+
+    `token` is the raw whitespace token in front of the capital. It is a name
+    context when it is another lone capital ("J." before "K."), or a title in
+    `_NAME_CONTEXT_TITLES` written in title case ("Dr.", "(Dr.", "Dr"), with
+    its period where `_NAME_CONTEXT_NEEDS_PERIOD` asks for one. The token is
+    read through `_abbreviation_core`, so an opener in front changes nothing
+    (#459).
+    """
+    core = _abbreviation_core(token)
+    if len(core) == 1 and core.isupper():
+        return True
+    if core.lower() not in _NAME_CONTEXT_TITLES:
+        return False
+    if not (core[0].isupper() and core[1:].islower()):
+        return False
+    if core.lower() in _NAME_CONTEXT_NEEDS_PERIOD:
+        return token.rstrip(FORMAT_CHARACTERS).endswith(".")
+    return True
+
+
 def _ends_in_abbreviation_token(fragment: str) -> bool:
     """True if `fragment`'s last token is an `_ABBREVIATIONS` entry or a lone capital.
 
@@ -738,15 +789,16 @@ def _ends_with_abbreviation(fragment: str, following: str = "") -> bool:
     # "vitamin C.", "hepatitis B.", "grade A.", "type O." — and merging those
     # into the next sentence lets an *uncited* claim ride on the following
     # sentence's [cite:...] marker, bypassing enforcement (#126). Only treat it
-    # as a non-boundary in a NAME context: preceded by a title abbreviation
-    # ("Dr. J.") or another single-letter initial ("J. K."). False-refusing an
-    # ambiguous name is the safe direction; false-accepting an uncited claim
-    # (the bug) is not.
+    # as a non-boundary in a NAME context: preceded by a title written before a
+    # name ("Dr. J.", see `_NAME_CONTEXT_TITLES`) or another single-letter
+    # initial ("J. K."). Any other abbreviation in front is not one: "vs. C.",
+    # "e.g. C." and "i.e. A." end a claim (#470). False-refusing an ambiguous
+    # name is the safe direction; false-accepting an uncited claim (the bug)
+    # is not.
     if len(last) == 1 and last.isupper():
-        # `prev` is read like `last`, so `(Dr. J. Smith)` is the name context
-        # `Dr. J. Smith` is (#459).
-        prev = _abbreviation_core(tokens[-2]) if len(tokens) >= 2 else ""
-        return prev.lower() in _ABBREVIATIONS or (len(prev) == 1 and prev.isupper())
+        # The token in front is read like `last`, so `(Dr. J. Smith)` is the
+        # name context `Dr. J. Smith` is (#459).
+        return len(tokens) >= 2 and _is_name_context(tokens[-2])
     return False
 
 

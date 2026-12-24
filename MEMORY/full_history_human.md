@@ -4243,3 +4243,17 @@ The work was picked up from a draft left by an interrupted session on
 **Open questions / blockers:** none for this issue. Not covered: a file opened while modules are imported, before `main` runs, can still be given descriptor 2 for the moment it is open. Not run: `capture_demo.py --launch-server` against the real server and `curl` with stderr closed (the test swaps the two commands for a reporter so port 8765 is not bound), Linux, and the pg-marked tests.
 
 **Next session:** none queued. PR #469.
+
+## 2026-12-24 — Issue #470: an uncited claim ending in a capital after `vs.` or `e.g.` passed on the next sentence's citation
+
+- A lone capital with a period ends a sentence ("vitamin C.") unless it is a name's initial ("Dr. J. Smith"). The rule's comment said the initial must follow a title, but the code tested the whole abbreviation list, so `vs.`, `i.e.`, `e.g.`, `cf.`, `viz.` and `U.S.` all counted. "We compared vitamin A vs. C." merged into the next sentence and was accepted on that sentence's marker.
+- The same line never asked whether the word in front was written as an abbreviation, so "A vs C.", "see fig C.", "They are Gen Z." and "The board is Rev C." were accepted too. The issue did not list these; they are fixed by the same change.
+- The name context is now a named set, `_NAME_CONTEXT_TITLES`: the titles of `_TITLE_ABBREVIATIONS` plus `ms`, `st` and `sr`. A member counts only in title case (`Dr`, not `dr` or `DR`). `Rev` and `Gen` count only when written with their period. `_is_name_context` is the one function that decides, and the comment beside the set says what is in it and why.
+- `Dr. J. Smith`, `(Dr. J. Smith)`, `Dr J. Smith`, `Dr. J. K. Smith`, `St. J. Vianney` and `Sr. M. Teresa` are still one sentence.
+- 262 new test cases, most of them a table over every entry of the abbreviation list in three cases, with and without its period. Against the unfixed source 229 fail and 33 pass; the 33 are controls. The suite is 5019 passed on Python 3.11 and 3.12.
+
+**Why this work, this session:** #470 was filed by the 2026-12-24 hunt.
+
+**Open questions / blockers:** none for this issue. Three things to know. An initial after a Latin marker is now cut, so `See e.g. J. Smith's paper [cite:a].` and `Roe vs. J. Doe ...` are refused; nothing separates them from `e.g. C. The ...`. A claim that ends in a title and a capital, `The patient saw Dr. C.` or `The board is Rev. C.` with the period, still merges into the next sentence as it did before. And `J. K. Rowling wrote it [cite:a].` with no title in front is refused before and after this change, although the issue's acceptance list names it: an initial after an ordinary word never had a name context. Not run: Linux and the pg-marked tests.
+
+**Next session:** none queued. PR #471.
