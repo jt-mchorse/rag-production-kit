@@ -4868,3 +4868,26 @@ context_for_next_session:
   - "A_TEST_OF_A_SERVER_WITH_NO_STDERR_CANNOT_READ_THE_BANNER_FOR_THE_PORT_it_picks_a_free_port_first"
 followups: []
 ---
+
+---
+session: 2026-12-24T08:32Z
+issue: 470
+branch: session/2026-12-24-0823-issue-470
+focus: THE_LONE_CAPITAL_RULE_TESTED_THE_WHOLE_OF__ABBREVIATIONS_AS_A_NAME_CONTEXT_SO_vs_C_AND_e_g_C_MERGED_INTO_THE_NEXT_SENTENCE_THE_CONTEXT_IS_NOW__NAME_CONTEXT_TITLES_READ_IN_TITLE_CASE
+phase: shipped
+delta:
+  files_changed: 2
+  tests_added: 262
+  suite: "5019 passed, 7 skipped, 50 deselected (-m 'not pg') on py3.11.14 and py3.12.12, run one after the other after the code commit, macOS; main plus the fix without the new file is 4757 passed; ruff check + format clean"
+decisions_made: []
+measured: "main f27b49c, py3.11.14, through enforce_citations, each claim followed by a cited sentence: 'We compared vitamin A vs. C.', 'Pick the first option, i.e. A.', 'Use a drive letter, e.g. C.', 'See the other grade, cf. B.', 'We compared vitamin A vs C.', 'They are Gen Z.' and 'The board is Rev C.' were accepted and are now refused; 'The best source is vitamin C.' was already refused. With every entry as the token in front of the capital and no period, all 35 entries in all three cases were accepted on main; now only title-case Dr Mr Mrs Ms Prof Sen Rep St Sr are. Revert probe (generator.py from origin/main, pycache cleared, 262 new cases): 229 red, 33 green; the 33 are controls (vitamin C, 20 title spellings before an initial, 10 kept names, the Dr. C. gap, the J. K. Rowling row). PR #471."
+context_for_next_session:
+  - "_is_name_context_IN_generator_py_IS_THE_ONE_PLACE_THAT_DECIDES_WHETHER_A_LONE_CAPITAL_IS_AN_INITIAL_another_lone_capital_or_a_member_of__NAME_CONTEXT_TITLES_in_title_case"
+  - "_NAME_CONTEXT_TITLES_IS__TITLE_ABBREVIATIONS_PLUS_ms_st_sr_AND__NAME_CONTEXT_NEEDS_PERIOD_IS_rev_gen_because_Gen_Z_and_Rev_C_end_claims"
+  - "THE_OLD_TEST_ALSO_MATCHED_AN_ENTRY_WRITTEN_WITH_NO_PERIOD_A_vs_C_fig_C_no_C_were_all_accepted_on_main"
+  - "ACCEPTED_COST_PINNED_e_g_J_Smith_AND_Roe_vs_J_Doe_AND_cf_A_Turing_ARE_NOW_CUT_AFTER_THE_INITIAL_AND_REFUSED"
+  - "RECORDED_GAP_PINNED_Dr_C_AND_Rev_C_WITH_THE_PERIOD_STILL_MERGE_INTO_THE_NEXT_SENTENCE_a_title_then_a_capital_cannot_be_told_from_a_title_then_an_initial"
+  - "NOT_CHANGED_J_K_Rowling_WITH_NO_TITLE_IN_FRONT_IS_REFUSED_ON_MAIN_AND_AFTER_an_initial_after_an_ordinary_word_has_no_name_context_and_Dr_John_A_Smith_is_cut_after_A_too"
+  - "NOT_RUN_Linux_and_the_pg_marked_tests"
+followups: []
+---
