@@ -4891,3 +4891,26 @@ context_for_next_session:
   - "NOT_RUN_Linux_and_the_pg_marked_tests"
 followups: []
 ---
+
+---
+session: 2026-12-25T08:31Z
+issue: 472
+branch: session/2026-12-25-0815-issue-472
+focus: THE_LONE_CAPITAL_RULE_NEVER_READ_WHAT_FOLLOWS_SO_e_g_E_coli_AND_by_E_coli_WERE_CUT_AFTER_THE_CAPITAL_AND_A_CITED_SENTENCE_REFUSED_A_LOWERCASE_CONTINUATION_IS_NOW_MID_CLAUSE_AS_IT_IS_FOR_THE_OTHER_GATES
+phase: shipped
+delta:
+  files_changed: 3
+  tests_added: 689
+  suite: "5707 passed, 7 skipped, 50 deselected (-m 'not pg') on py3.11.14 and py3.12.12, run one after the other after the code commit, macOS; ruff check + format clean"
+decisions_made: []
+measured: "py3.11.14 through enforce_citations: the issue's rows 1 to 5 (e.g. E. coli, vs. E. coli, i.e. S. aureus, (cf. C. elegans), U.S. E. coli) accepted on f27b49c and refused on main 57e53c5, row 6 (by E. coli) refused on both; all six accepted after the fix; vitamin C. / vs. C. / i.e. A. / Gen Z. before 'The sky is blue [cite]' refused after it. Generated corpus of 27140 texts (221 tokens in front x 5 capitals x 23 continuations) on three trees: main to fix 7020 refused to accepted and 0 accepted to refused; f27b49c to fix 765 refused to accepted and 5560 accepted to refused; in both, 0 refused to accepted rows have a capitalised, digit-led or bracket-led continuation. The 7020 are 2340 lowercase word, 2340 iPhone/mRNA/pH, 780 single newline then lowercase, 780 zero-width space then lowercase, 780 marker then lowercase. Accepted risk measured on main: a claim ending in a.m. p.m. etc. et al. Inc. Ltd. LLC. Corp. Co. Jr. Sr. or lowercase rev. rep. gen. prof. before a cited sentence opening with iPhone, mRNA, pH or eBay is accepted, 60 of 60, and refused before a capital; the lone capital was refused before all four and is accepted now. Revert probe (generator.py from origin/main in place, pycache cleared, 689 new cases): 233 red, 456 green; the 456 are controls (219 capitalised-table rows, 20 title spellings, 138 still-refused rows, 60 older-gate rows, 13 boundary rows of the rule tables, 6 others). Linux and pg-marked tests not run. PR #473."
+context_for_next_session:
+  - "THE_LONE_CAPITAL_BRANCH_OF__ends_with_abbreviation_NOW_RETURNS_TRUE_FOR_A_NAME_CONTEXT_OR_WHEN_following_lstrip_STARTS_WITH_A_LOWERCASE_LETTER"
+  - "ACCEPTED_RISK_WRITTEN_BESIDE_THE_RULE_vitamin_C_then_iPhone_sales_rose_cited_IS_ONE_SENTENCE_the_a_m_etc_et_al_Inc_Jr_and_lowercase_rev_gates_already_did_this_on_main"
+  - "ONE_EXISTING_ROW_MOVED_BY_THE_COORDINATORS_DECISION_Pick_(A_first_option_cited_LEFT_STILL_REFUSED_IN_test_citation_abbreviation_behind_an_opener_AND_IS_NOW_A_PARITY_TEST_bare_and_wrapped_both_accepted"
+  - "RECORDED_NOT_REQUIRED_a_gated_abbreviation_in_front_of_the_genus_is_cut_at_its_own_period_Acme_Inc_E_coli_and_5_a_m_E_coli_are_refused_on_f27b49c_main_and_here_CUT_BY_THEIR_OWN_GATE_lists_57_spellings"
+  - "NOT_CHANGED_e_g_J_Smith_AND_Roe_vs_J_Doe_ARE_STILL_REFUSED_the_continuation_is_a_capital"
+  - "NOT_CHANGED_a_bracket_or_quote_before_the_lowercase_word_is_still_a_boundary_vitamin_C_(see_below)"
+  - "PYTHONPATH_DOES_NOT_SELECT_THE_TREE_UNDER_pytest_the_rootdir_is_put_first_on_sys_path_so_a_before_tree_run_needs_plain_python_or_an_in_place_revert"
+followups: []
+---

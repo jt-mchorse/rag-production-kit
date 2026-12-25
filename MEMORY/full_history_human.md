@@ -4257,3 +4257,18 @@ The work was picked up from a draft left by an interrupted session on
 **Open questions / blockers:** none for this issue. Three things to know. An initial after a Latin marker is now cut, so `See e.g. J. Smith's paper [cite:a].` and `Roe vs. J. Doe ...` are refused; nothing separates them from `e.g. C. The ...`. A claim that ends in a title and a capital, `The patient saw Dr. C.` or `The board is Rev. C.` with the period, still merges into the next sentence as it did before. And `J. K. Rowling wrote it [cite:a].` with no title in front is refused before and after this change, although the issue's acceptance list names it: an initial after an ordinary word never had a name context. Not run: Linux and the pg-marked tests.
 
 **Next session:** none queued. PR #471.
+
+## 2026-12-25 — Issue #472: a cited sentence naming `E. coli` was cut after the capital and refused
+
+- A lone capital with a period ends a sentence ("vitamin C.") unless it is a name's initial after a title ("Dr. J. Smith"). The rule never looked at the word after the capital, so `The outbreak was caused by E. coli in 2020 [cite:doc-1].` was cut into `... caused by E.` and `coli in 2020 [cite:doc-1].` and refused. #471 narrowed the name context to titles, and that added the same refusal behind `e.g.`, `vs.`, `i.e.`, `cf.` and `U.S.`.
+- The lone-capital rule now also reads what follows: a lowercase letter means the sentence carries on. This is the test the `a.m.`, `etc.`, `et al.`, `Inc.`, `Jr.` and lowercase `rev.` rules already use. Before a capital, a digit, a bracket, a quote or a marker, nothing changes, so `vitamin C. The sky ...`, `vs. C. The sky ...` and `Gen Z. The ...` are still refused.
+- A script built 27,140 texts and ran them on the parent of #471, on `main` and on the fix. From `main`, 7,020 texts go from refused to accepted and none the other way. Every one of the 7,020 continues with a lowercase letter; none is an uncited claim followed by a capitalised cited sentence.
+- The cost is written beside the rule: `The best source is vitamin C. iPhone sales rose [cite:doc-1].` is now read as one cited sentence. Measured on `main`, the older lowercase rules already did the same in front of `iPhone`, `mRNA`, `pH` and `eBay`, in 60 of 60 combinations.
+- One existing test row moved. `Pick (A. first option [cite:doc-1].` was listed as refused in the #459 test file because the bare form was refused then. The bare form is now accepted on purpose, so the row became a small test that the bare and wrapped forms are both accepted. The session stopped when this row failed and resumed after the coordinator decided to move it.
+- 689 new test cases. Against the unfixed source 233 fail and 456 pass; the 456 are controls. The suite is 5707 passed on Python 3.11 and 3.12.
+
+**Why this work, this session:** #472 was filed by a review of the 2026-12-24 run's own merges; it is a regression from #471.
+
+**Open questions / blockers:** none for this issue. Three things to know. `See e.g. J. Smith's paper [cite:a].` is still refused, because the word after the initial is capitalised. When a gated abbreviation stands directly in front of the genus (`Acme Inc. E. coli`, `5 a.m. E. coli`), that abbreviation's own rule cuts at its period, before and after this change; the new test file records this as current behaviour, not as a requirement. And a bracket or quote before the lowercase word is still a boundary. Not run: Linux and the pg-marked tests.
+
+**Next session:** none queued. PR #473.
