@@ -821,6 +821,30 @@ def _ends_with_abbreviation(fragment: str, following: str = "") -> bool:
     # exposure the splitter already had; it does not open a new kind.
     # `tests/test_citation_lone_capital_lowercase_continuation.py` pins both
     # halves of that sentence.
+    #
+    # ACCEPTED LIMIT (#474). `following` is the next fragment only, and when
+    # the genus stands straight after a token whose own gate wants a lowercase
+    # continuation, that fragment is the capital: "The supplier, Acme Inc. E.
+    # coli testing was negative [cite:x]." is asked about "Inc." before "E.",
+    # cut there, and refused. So is "... at 5 a.m. E. coli ...", and so is a
+    # lone capital after an ordinary word ("grade A. E. coli ..."). Reading
+    # one fragment further, past the capital to the lowercase word, was built
+    # and measured, and is not done: a sentence may OPEN with an abbreviated
+    # genus. "The vendor of record is Acme Inc. E. coli was found in the
+    # samples [cite:x]." is an uncited claim and then a cited sentence, and it
+    # has the same tokens around the period as the row above ("Acme Inc. E.
+    # coli <lowercase word>"), so nothing a token rule can read accepts one
+    # and refuses the other. Over a generated corpus the look-ahead accepted
+    # every such row it was given: 72 of 72, eighteen claim endings ("a.m.",
+    # "p.m.", "A.M.", "etc.", "et al.", "Inc.", "Ltd.", "LLC.", "Corp.",
+    # "Co.", "Jr.", "Sr.", lowercase "rev.", "rep.", "gen.", "prof.", "grade
+    # A.", "vitamin C.") in front of four sentences opening with "E. coli",
+    # "S. aureus", "C. elegans" and "A. thaliana". All 72 are refused today.
+    # This is not the lowercase-led opener of the ACCEPTED RISK above:
+    # "E. coli was found ..." begins with a capital, which is the row #126
+    # exists to refuse. False-refusing the rarer mid-clause form is the safe
+    # direction. `tests/test_citation_gated_abbreviation_before_a_genus.py`
+    # pins the 72 rows and the table of which spellings this applies to.
     if len(last) == 1 and last.isupper():
         # The token in front is read like `last`, so `(Dr. J. Smith)` is the
         # name context `Dr. J. Smith` is (#459).
