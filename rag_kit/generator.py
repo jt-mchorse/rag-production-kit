@@ -429,8 +429,11 @@ _TITLE_ABBREVIATIONS = frozenset({"dr", "mr", "mrs", "prof", "rev", "gen", "sen"
 # "sr" (Sister, Senor: "Sr. M. Teresa"). Not "jr": a suffix ends a name. Not the
 # Latin markers, the company suffixes, the numeric references or the geo
 # initialisms: none of them is followed by a person's initial as a rule, and
-# where one is ("e.g. J. Smith", "Roe vs. J. Doe") nothing separates it from
-# "e.g. C. The ...", so it is refused, the safe direction (#126).
+# where one is ("e.g. J. Smith", "Roe vs. J. Doe") the capitalized word after
+# it does not separate it from "e.g. C. The ...", so it is refused, the safe
+# direction (#126). A LOWERCASE word after the capital does separate the two
+# ("e.g. E. coli"), whatever the token in front: that is decided in
+# `_ends_with_abbreviation`, not by this set (#472).
 #
 # A member is read as a title only in TITLE CASE ("Dr", not "dr" or "DR"): the
 # lowercase token is the word or the unit (#138, #452), and the all-capitals
@@ -795,10 +798,36 @@ def _ends_with_abbreviation(fragment: str, following: str = "") -> bool:
     # "e.g. C." and "i.e. A." end a claim (#470). False-refusing an ambiguous
     # name is the safe direction; false-accepting an uncited claim (the bug)
     # is not.
+    #
+    # Outside a name context the capital is still not a sentence end when the
+    # continuation is mid-clause: a lowercase letter follows (#472). That is
+    # the abbreviated genus of a species name ("caused by E. coli in 2020",
+    # "e.g. E. coli", "vs. S. aureus", "cf. C. elegans"), which was cut after
+    # the capital and a fully cited sentence refused. It is the discriminator
+    # the time, enumeration, attribution, company-suffix, name-suffix and
+    # lowercase-title gates above already use, and every #126 / #470 row has
+    # a capitalized continuation ("vitamin C. The sky ...", "vs. C. The ..."),
+    # so each of them stays a boundary.
+    #
+    # ACCEPTED RISK. A next sentence that begins with a lowercase-led word
+    # ("iPhone", "mRNA", "pH", "eBay") after an uncited claim ending in a lone
+    # capital now merges: "The best source is vitamin C. iPhone sales rose
+    # [cite:x]." is one sentence and passes on that marker. Measured on main
+    # before this rule, the gates above already did the same with the same
+    # four words: a claim ending in "a.m.", "p.m.", "etc.", "et al.", "Inc.",
+    # "Ltd.", "LLC.", "Corp.", "Co.", "Jr.", "Sr.", or lowercase "rev.",
+    # "rep.", "gen.", "prof." was accepted in front of each of them, and
+    # refused in front of "The sky ...". So this adds the lone capital to an
+    # exposure the splitter already had; it does not open a new kind.
+    # `tests/test_citation_lone_capital_lowercase_continuation.py` pins both
+    # halves of that sentence.
     if len(last) == 1 and last.isupper():
         # The token in front is read like `last`, so `(Dr. J. Smith)` is the
         # name context `Dr. J. Smith` is (#459).
-        return len(tokens) >= 2 and _is_name_context(tokens[-2])
+        if len(tokens) >= 2 and _is_name_context(tokens[-2]):
+            return True
+        stripped = following.lstrip()
+        return bool(stripped) and stripped[0].islower()
     return False
 
 
