@@ -4272,3 +4272,17 @@ The work was picked up from a draft left by an interrupted session on
 **Open questions / blockers:** none for this issue. Three things to know. `See e.g. J. Smith's paper [cite:a].` is still refused, because the word after the initial is capitalised. When a gated abbreviation stands directly in front of the genus (`Acme Inc. E. coli`, `5 a.m. E. coli`), that abbreviation's own rule cuts at its period, before and after this change; the new test file records this as current behaviour, not as a requirement. And a bracket or quote before the lowercase word is still a boundary. Not run: Linux and the pg-marked tests.
 
 **Next session:** none queued. PR #473.
+
+## 2026-12-25 — Issue #474: a gated abbreviation directly before a one-letter genus stays cut, as an accepted limit
+
+- `The supplier, Acme Inc. E. coli testing was negative [cite:doc-1].` is cut at `Inc.` and refused, because the rule for `Inc.` sees the capital `E.` after it. The issue asked for a measurement and allowed either a fix or a written reason. The measurement gave the written reason.
+- The table: of the 105 spellings of the abbreviation list with a period, 50 are already read as one sentence in front of `E. coli`, 39 are cut by a rule that wants a lowercase word next (`a.m.`, `etc.`, `et al.`, `Inc.`, `Jr.`, lowercase `rev.` and the like), and 16 are cut by a rule no lowercase word satisfies (`No.`, `Fig.`, lowercase `ms.`). The issue's first example reproduces as written.
+- A fix was built in a scratch copy: read past the capital to the lowercase word. Over 27,350 generated texts it accepted the 1,680 rows the issue wanted, and it also accepted 72 of 72 texts where an uncited claim is followed by a cited sentence that opens with `E. coli`, `S. aureus`, `C. elegans` or `A. thaliana`. `The vendor of record is Acme Inc. E. coli was found in the samples [cite:doc-1].` has the same tokens around the period as the issue's row, so a token rule cannot tell them apart.
+- Nothing in the splitter changed. A comment beside the rule gives the reason and the numbers, a new test file pins the 72 rows as refused and the table for all 105 spellings, and the comment over the existing `CUT_BY_THEIR_OWN_GATE` record now says the fix was looked for and declined.
+- 263 new test cases. Because the source change is a comment, all 263 pass against the unchanged source. Against the scratch fix 119 fail and 144 pass. The suite is 5970 passed on Python 3.11 and 3.12.
+
+**Why this work, this session:** #474 was filed during the fix for #472 (PR #473) as the same false refusal one token to the left.
+
+**Open questions / blockers:** none for this issue. Two things to know. The refused form can be reworded so the genus does not follow the abbreviation (`Acme Inc., reported that E. coli ...`, `at 5 a.m. and E. coli ...`), and those are accepted. And an abbreviation with no rule of its own already merges with a following genus sentence: `The lab is in the U.S. E. coli was found [cite:doc-1].` is accepted on `main`, as any sentence after `U.S.` is; that is the gap #191 records, not something this session changed. Not run: Linux and the pg-marked tests.
+
+**Next session:** none queued. PR #475.

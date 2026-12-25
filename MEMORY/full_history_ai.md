@@ -4914,3 +4914,26 @@ context_for_next_session:
   - "PYTHONPATH_DOES_NOT_SELECT_THE_TREE_UNDER_pytest_the_rootdir_is_put_first_on_sys_path_so_a_before_tree_run_needs_plain_python_or_an_in_place_revert"
 followups: []
 ---
+
+---
+session: 2026-12-25T08:44Z
+issue: 474
+branch: session/2026-12-25-0837-issue-474
+focus: A_GATED_ABBREVIATION_BEFORE_A_ONE_LETTER_GENUS_Acme_Inc_E_coli_IS_CUT_AT_ITS_OWN_PERIOD_MEASURED_AND_CLOSED_AS_AN_ACCEPTED_LIMIT_THE_LOOK_AHEAD_FIX_ACCEPTS_AN_UNCITED_CLAIM_BEFORE_A_SENTENCE_OPENING_WITH_E_coli
+phase: shipped
+delta:
+  files_changed: 3
+  tests_added: 263
+  suite: "5970 passed, 7 skipped, 50 deselected (-m 'not pg') on py3.11.14 and py3.12.12, run one after the other after the code commit, macOS; ruff check + format clean"
+decisions_made: []
+measured: "main 613db6b, py3.11.14, through enforce_citations, 'The result was <front> <tail>' for the 105 spellings with a period: 11 title-case titles accepted before 'E. coli ...', 'E. The sky ...' and 'The sky ...'; 39 ungated spellings accepted, refused, accepted; 39 spellings gated on a lowercase continuation refused in all three and accepted before a bare lowercase word; 16 gated on a digit or their own case refused in all four. The issue's first row reproduces as written. A scratch look-ahead fix (ask the abbreviation's gate about the lowercase word after the lone capital) against main over 27350 generated texts: 1752 refused to accepted, 0 accepted to refused; 1680 of them in the 27140 shape texts and 72 of 72 among texts of the form uncited claim then a cited sentence opening with E. coli, S. aureus, C. elegans or A. thaliana (18 claim endings x 4 sentences). So no fix; comment and tests only. Revert probe (generator.py from origin/main, pycache cleared, 263 new cases): 0 red, 263 green, expected because the source change is a comment. Against the scratch fix put in place: 119 red, 144 green in the new file, and 41 red in the existing lone-capital file. Linux and pg-marked tests not run. PR #475."
+context_for_next_session:
+  - "NO_BEHAVIOUR_CHANGE_THE_SOURCE_CHANGE_IS_THE_ACCEPTED_LIMIT_474_COMMENT_BESIDE_THE_LONE_CAPITAL_RULE_IN__ends_with_abbreviation"
+  - "THE_COUNTER_EXAMPLE_IS_A_SENTENCE_THAT_OPENS_WITH_AN_ABBREVIATED_GENUS_The_vendor_of_record_is_Acme_Inc_E_coli_was_found_cited_HAS_THE_SAME_TOKENS_AROUND_THE_PERIOD_AS_The_supplier_Acme_Inc_E_coli_testing_was_negative_cited"
+  - "tests_test_citation_gated_abbreviation_before_a_genus_py_PINS_THE_72_ROWS_AS_REFUSED_AND_THE_FOUR_GROUP_TABLE_OF_105_SPELLINGS_a_look_ahead_past_the_capital_turns_119_of_its_263_cases_red"
+  - "CUT_BY_THEIR_OWN_GATE_IS_UNCHANGED_57_SPELLINGS_39_lowercase_gated_plus_16_digit_or_case_gated_plus_J_and_(J"
+  - "ALREADY_ACCEPTED_ON_MAIN_AND_NOT_TOUCHED_an_ungated_entry_before_the_genus_sentence_The_lab_is_in_the_U_S_E_coli_was_found_cited_merges_as_any_sentence_after_U_S_does_which_is_191s_recorded_gap"
+  - "A_REVERT_PROBE_OF_A_COMMENT_ONLY_CHANGE_IS_ALL_GREEN_BY_CONSTRUCTION_the_probe_that_says_something_is_the_new_tests_against_the_declined_fix"
+  - "NOT_RUN_Linux_and_the_pg_marked_tests"
+followups: []
+---

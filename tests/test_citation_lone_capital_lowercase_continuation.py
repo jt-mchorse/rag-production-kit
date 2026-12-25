@@ -173,6 +173,14 @@ def test_the_table_walks_every_abbreviation() -> None:
 #: out, not computed. #472 does not change these rows: they were refused on
 #: `main` and on the parent of #471 as well. A later fix to one of those gates
 #: may accept some of them, and should then take its tokens out of this set.
+#:
+#: #474 looked for that fix and did not make it. Reading past the capital to
+#: the lowercase word accepts these rows, and with them an uncited claim in
+#: front of a cited sentence that opens with `E. coli`. The reason is beside
+#: the rule in `generator.py`, and the rows that decided it are in
+#: `tests/test_citation_gated_abbreviation_before_a_genus.py`. So for the
+#: lowercase-continuation gates and the lone capital this is an accepted
+#: limit; the rows stay refused.
 CUT_BY_THEIR_OWN_GATE = frozenset(
     {
         "a.m.", "A.m.", "A.M.", "p.m.", "P.m.", "P.M.",
