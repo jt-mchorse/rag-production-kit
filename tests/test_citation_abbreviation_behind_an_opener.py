@@ -265,10 +265,9 @@ STILL_REFUSED = [
     "The chairman is Henry Ford (Sr. The next claim is cited [cite:doc-1].",
     "This is the latest (rev. The next claim is cited [cite:doc-1].",
     "The supplement contains vitamin (C. The next claim is cited [cite:doc-1].",
-    # a lone capital outside a name context: `by J. Smith` and `Pick A. first
-    # option` are cut at the initial today, and so are these
+    # a lone capital outside a name context, before a capitalized word: `by J.
+    # Smith` is cut at the initial today, and so is this
     "The report by (J. Smith) was filed [cite:doc-1].",
-    "Pick (A. first option [cite:doc-1].",
     # the marker after the wrapped abbreviation, then an uncited sentence (#455)
     "The answer is (no. [cite:doc-1] 3 replicas were lost.",
     "The office is in the (U.S. [cite:doc-1] The cause is unknown.",
@@ -278,6 +277,19 @@ STILL_REFUSED = [
 @pytest.mark.parametrize("text", STILL_REFUSED, ids=[t[:60] for t in STILL_REFUSED])
 def test_an_uncited_claim_behind_a_wrapped_abbreviation_is_still_refused(text: str) -> None:
     assert not _accepted(text), split_sentences(text)
+
+
+# A lone capital before a LOWERCASE word is mid-clause since #472 ("caused by
+# E. coli"). This row sat in `STILL_REFUSED` as a parity row: the bare form was
+# cut at the initial then, so the wrapped one had to be. #472 changed the bare
+# form on purpose, and the wrapped form still agrees with it.
+@pytest.mark.parametrize("opener", ["", "(", '"', "**"])
+def test_a_lone_capital_before_a_lowercase_word_is_read_alike_with_and_without_an_opener(
+    opener: str,
+) -> None:
+    text = f"Pick {opener}A. first option [cite:doc-1]."
+    assert _accepted(text), split_sentences(text)
+    assert split_sentences(text) == [text]
 
 
 # The token in front of `Sr.` decides title or suffix by its capital. With an
